@@ -6,12 +6,13 @@ import {
 } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager,
-  doc, collection, query, where, onSnapshot, getDoc, setDoc, updateDoc, writeBatch, runTransaction,
+  doc, collection, query, where, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction,
 } from "firebase/firestore";
 import * as XLSX from "xlsx";
 import { firebaseConfig } from "./firebase-config.js";
 import { t, getLang, setLang, KATEGORI, ONEM, DURUMLAR, catN, sevN, durN, rolN } from "./i18n.js";
 import { pickPhotos, saveAndShare, onBackButton, exitApp } from "./native.js";
+import { translate, cachedTr, isAutoTr, setAutoTr } from "./translate.js";
 import { makePdf } from "./pdf.js";
 
 /* ---------- yardımcılar ---------- */
@@ -41,6 +42,32 @@ const commitSoft = (p) => {
   if (!navigator.onLine) return Promise.resolve();
   return Promise.race([p, new Promise((r) => setTimeout(r, 6000))]);
 };
+
+/* ---------- otomatik çeviri ---------- */
+let trTimer = null;
+function refreshAfterTr() {
+  clearTimeout(trTimer);
+  trTimer = setTimeout(() => {
+    renderList();
+    const a = document.activeElement;
+    const typing = a && /INPUT|TEXTAREA/.test(a.tagName) && a.closest("#sheet");
+    if (sheetOpen("det") && !D.mode && !typing) renderDet();
+  }, 200);
+}
+// Metni seçili dilde göster: önbellekte çeviri varsa onu, yoksa orijinali (ve arkada çevir)
+function tr(text) {
+  if (!text || !isAutoTr() || D.orig) return text;
+  const lg = getLang(), c = cachedTr(text, lg);
+  if (c !== undefined) { if (c !== text) trUsed = true; return c; }
+  translate(text, lg).then((r) => { if (r != null && r !== text) refreshAfterTr(); });
+  return text;
+}
+let trUsed = false;
+async function trNow(text, lg) {
+  if (!text || !isAutoTr()) return text;
+  const r = await Promise.race([translate(text, lg), new Promise((res) => setTimeout(() => res(null), 6000))]);
+  return r ?? text;
+}
 
 /* ---------- fotoğraf sıkıştırma ---------- */
 function shrink(dataUrl, max, q) {
@@ -203,7 +230,7 @@ function renderList() {
     const th = (i.fotolar || [])[0]?.th;
     return `<button class="item d-${esc(i.durum)}" type="button" data-a="det" data-id="${esc(i._id)}">
       ${th && th.startsWith("data:image/") ? `<img class="thumb" src="${esc(th)}" alt="">` : `<div class="thumb">${esc(t("noPhotoShort"))}</div>`}
-      <div><h3>${esc(noStr(i))} · ${esc(i.baslik)}</h3>
+      <div><h3>${esc(noStr(i))} · ${esc(tr(i.baslik))}</h3>
       <div class="meta"><span>${esc(yer(i))}</span><span>${esc(catN(i.kategori))}</span></div>
       <div class="meta mt"><span class="tag sev-${esc(i.onem)}">${esc(sevN(i.onem))}</span><span class="dur">${esc(durN(i.durum))}</span>
       ${i.firmaAd ? `<span>${esc(i.firmaAd)}</span>` : ""}
@@ -309,7 +336,7 @@ async function assignNumbers() {
 /* ---------- detay ---------- */
 let curId = null, D = { note: "", photos: [], mode: "" };
 function openDet(id) {
-  curId = id; D = { note: "", photos: [], mode: "" };
+  curId = id; D = { note: "", photos: [], mode: "", orig: false };
   renderDet(); $("#sheet").dataset.kind = "det"; $("#sheet").classList.add("on"); $("#sheet").scrollTop = 0;
 }
 function renderDet() {
@@ -317,6 +344,7 @@ function renderDet() {
   const s = $("#sheet");
   if (!i) { s.classList.remove("on"); return; }
   const st = isStaff(), tas = S.profile.rol === "taseron";
+  trUsed = false;
   const imgs = (arr, sec) => (arr || []).map((p) => `<div class="big"><img data-full="${esc(p.id)}" data-sec="${sec}" src="${esc(p.th)}" alt=""></div>`).join("");
   const action = (() => {
     if (tas && i.durum === "acik") return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
@@ -329,7 +357,7 @@ function renderDet() {
   })();
   s.innerHTML = `${bar(noStr(i), st ? `<button type="button" data-a="edit">${esc(t("edit"))}</button>` : "")}
   <div class="form">
-    <h2>${esc(i.baslik)}</h2>
+    <h2>${esc(tr(i.baslik))}</h2>
     ${i._pending ? `<div class="pendbox">${esc(t("pendingLong"))}</div>` : ""}
     ${imgs(i.fotolar, "f") || `<div class="empty">${esc(t("noPhoto"))}</div>`}
     <dl class="kv">
@@ -341,11 +369,12 @@ function renderDet() {
       <dt>${esc(t("termin"))}</dt><dd>${esc(fmt(i.termin))}</dd>
       <dt>${esc(t("acan"))}</dt><dd>${esc(i.acanAd || "—")} · ${esc(fmtDT(i.acilis))}</dd>
       ${i.teblig?.t ? `<dt>${esc(t("signRecShort"))}</dt><dd>${esc(i.teblig.ad || "—")} · ${esc(fmtDT(i.teblig.t))}</dd>` : ""}
-      <dt>${esc(t("desc"))}</dt><dd class="pre">${esc(i.aciklama || "—")}</dd>
-      ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(i.duzeltmeNot)}</dd>` : ""}
-      ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(i.kapanisNot)}</dd>` : ""}
+      <dt>${esc(t("desc"))}</dt><dd class="pre">${esc(tr(i.aciklama) || "—")}</dd>
+      ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(tr(i.duzeltmeNot))}</dd>` : ""}
+      ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(tr(i.kapanisNot))}</dd>` : ""}
     </dl>
     ${st ? `<div class="pdfbox"><div class="lbl">${esc(t("pdfTitle"))}</div><p class="note">${esc(t("pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
+    ${isAutoTr() && (trUsed || D.orig) ? `<div class="trnote">${esc(D.orig ? t("origShown") : t("autoTr"))} · <button type="button" class="link" data-a="trToggle">${esc(D.orig ? t("showTr") : t("showOrig"))}</button></div>` : ""}
     ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
     ${(i.kapanisFoto || []).length ? `<h3>${esc(t("closePhotos"))}</h3>${imgs(i.kapanisFoto, "k")}` : ""}
     ${action}
@@ -366,7 +395,7 @@ function fixBlock(act, label) {
 }
 function histTxt(h) {
   const base = h.k === "open" ? t("hOpen") : h.k === "fix" ? t("hFix") : h.k === "close" ? t("hClose") : h.k === "status" ? t("hStatus") + ": " + durN(h.d) : h.k === "sign" ? t("hSign") : h.m || "";
-  return base + (h.u ? " (" + h.u + ")" : "") + (h.n ? " — " + h.n : "");
+  return base + (h.u ? " (" + h.u + ")" : "") + (h.n ? " — " + tr(h.n) : "");
 }
 async function writeStatus(i, patch, entry, photos, tur) {
   const now = new Date().toISOString();
@@ -388,7 +417,8 @@ async function doPdf(lg, btn, sig) {
   try {
     const load = async (arr) => Promise.all((arr || []).map((p) => fullPhoto(i._id, p)));
     const photos = { f: await load((i.fotolar || []).slice(0, 4)), k: await load([...(i.duzeltmeFoto || []), ...(i.kapanisFoto || [])].slice(0, 2)) };
-    const b64 = await makePdf({ i, lg, ayar: S.ayar, profile: S.profile, photos, noStr: noStr(i), yer: yer(i, lg), fmt, sig });
+    const iT = { ...i, baslik: await trNow(i.baslik, lg), aciklama: await trNow(i.aciklama, lg), kapanisNot: await trNow(i.kapanisNot, lg) };
+    const b64 = await makePdf({ i: iT, lg, ayar: S.ayar, profile: S.profile, photos, noStr: noStr(i), yer: yer(i, lg), fmt, sig });
     await saveAndShare(`${lg === "ru" ? "Akt" : "Tutanak"}_${noStr(i)}.pdf`, b64, "application/pdf");
   } catch (e) { console.error(e); toast(t("pdfErr")); }
   btn.disabled = false; btn.textContent = old;
@@ -426,6 +456,7 @@ let SIG = null;
 const sigKey = () => "uy-imza-" + (S.user?.uid || "");
 function openSign(lg) {
   const i = S.items.find((x) => x._id === curId); if (!i) return;
+  if (!S.ayar.proje && !S.ayar.firma && !S.ayar.isveren) toast(t("ayarEksik"));
   let mine = ""; try { mine = localStorage.getItem(sigKey()) || ""; } catch {}
   const tb = i.teblig || {};
   openSheet(`${bar(t("signTitle"))}
@@ -497,6 +528,7 @@ function openProfile() {
     <label>${esc(t("adSoyad"))}<input id="pAd" value="${esc(S.profile.ad || "")}"></label>
     <label>${esc(t("gorev"))}<input id="pGorev" value="${esc(S.profile.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
     <p class="note">${esc(t("profileNote"))}</p>
+    <label class="check"><input type="checkbox" data-a="autoTr" ${isAutoTr() ? "checked" : ""}> ${esc(t("autoTrSetting"))}</label>
     <button type="button" data-a="resetMine">${esc(t("changePass"))}</button>
     <button type="button" class="danger" data-a="logout">${esc(t("logout"))}</button>
     <p class="note">v${esc(window.APP_VERSION || "1.0")}</p>
@@ -523,11 +555,12 @@ function renderAdmin() {
       <div class="addrow"><input id="newFirm" placeholder="${esc(t("phFirm"))}"><button class="primary" type="button" data-a="addFirm">${esc(t("add"))}</button></div>
       <div class="rows">${firmList(true).map((f) => `<div class="frow ${f.aktif === false ? "off" : ""}"><input data-fid="${esc(f.id)}" value="${esc(f.ad)}" aria-label="${esc(t("firm"))}">
         <button type="button" data-a="saveFirm" data-id="${esc(f.id)}">${esc(t("save"))}</button>
-        <button type="button" data-a="toggleFirm" data-id="${esc(f.id)}">${esc(f.aktif === false ? t("activate") : t("deactivate"))}</button></div>`).join("") || `<div class="empty">${esc(t("noFirms"))}</div>`}</div>`;
+        <button type="button" class="danger" data-a="delFirm" data-id="${esc(f.id)}">${esc(t("del2"))}</button></div>`).join("") || `<div class="empty">${esc(t("noFirms"))}</div>`}</div>`;
   } else {
     body = `<p class="note">${esc(t("settingsNote"))}</p>
       <label>${esc(t("setFirma"))}<input id="aFirma" value="${esc(S.ayar.firma || "")}" placeholder="ООО «…»"></label>
       <label>${esc(t("setProje"))}<input id="aProje" value="${esc(S.ayar.proje || "")}" placeholder="ЖК «…», корпус 1"></label>
+      <label>${esc(t("setIsveren"))}<input id="aIsveren" value="${esc(S.ayar.isveren || "")}" placeholder="ООО «…»"></label>
       <button class="primary wide" type="button" data-a="saveAyar">${esc(t("save"))}</button>`;
   }
   $("#sheet").innerHTML = `${bar(t("adminPanel"))}<div class="form"><div class="seg tabs">${tabs}</div>${body}</div>`;
@@ -717,8 +750,20 @@ const A = {
     const ad = document.querySelector(`input[data-fid="${CSS.escape(el.dataset.id)}"]`).value.trim(); if (!ad) return;
     await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { ad })); toast(t("saved"));
   },
+  async delFirm(el) {
+    const id = el.dataset.id;
+    if (!el.dataset.sure) {
+      el.dataset.sure = "1"; el.textContent = t("sureShort");
+      const r = S.items.filter((i) => i.firmaId === id).length, u = S.users.filter((x) => x.firmaId === id && x.aktif !== false).length;
+      if (r || u) toast(t("firmInUse", { r, u }));
+      return;
+    }
+    await commitSoft(deleteDoc(doc(db, "firmalar", id))); toast(t("deleted"));
+  },
+  trToggle: () => { D.orig = !D.orig; renderDet(); },
+  autoTr: (el) => { setAutoTr(el.checked); renderList(); },
   async toggleFirm(el) { const f = S.firms[el.dataset.id]; await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { aktif: f?.aktif === false })); },
-  async saveAyar() { await commitSoft(setDoc(doc(db, "config", "ayar"), { firma: $("#aFirma").value.trim(), proje: $("#aProje").value.trim() })); toast(t("saved")); },
+  async saveAyar() { await commitSoft(setDoc(doc(db, "config", "ayar"), { firma: $("#aFirma").value.trim(), proje: $("#aProje").value.trim(), isveren: $("#aIsveren").value.trim() })); toast(t("saved")); },
 };
 app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
