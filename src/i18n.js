@@ -1,0 +1,118 @@
+// Türkçe / Rusça metinler. Veritabanında kategori, önem ve durum Türkçe anahtarlarla saklanır; ekranda seçilen dile çevrilir.
+export const KATEGORI = ["Betonarme / Beton", "Donatı", "Kalıp", "Duvar / Kladka", "İSG (iş güvenliği)", "Kalite / Tolerans", "Düzen / Temizlik", "Elektrik / Mekanik", "Cephe / İnce iş", "Proje uyumsuzluğu", "Diğer"];
+export const KAT_RU = { "Betonarme / Beton": "Бетонные работы", "Donatı": "Армирование", "Kalıp": "Опалубка", "Duvar / Kladka": "Кладка", "İSG (iş güvenliği)": "Охрана труда и ТБ", "Kalite / Tolerans": "Качество / допуски", "Düzen / Temizlik": "Порядок и чистота на площадке", "Elektrik / Mekanik": "Электрика / инженерные системы", "Cephe / İnce iş": "Фасад / отделка", "Proje uyumsuzluğu": "Несоответствие проекту", "Diğer": "Прочее" };
+export const ONEM = ["Düşük", "Orta", "Yüksek", "Kritik"];
+export const SEV_RU = { "Düşük": "Низкая", "Orta": "Средняя", "Yüksek": "Высокая", "Kritik": "Критическая" };
+export const DURUMLAR = ["acik", "kontrol", "kapali"];
+export const DUR = {
+  tr: { acik: "Açık", kontrol: "Kontrol bekliyor", kapali: "Kapatıldı" },
+  ru: { acik: "Открыто", kontrol: "На проверке", kapali: "Устранено" },
+};
+const ROL = { tr: { admin: "Admin", sef: "Şef / mühendis", taseron: "Taşeron" }, ru: { admin: "Администратор", sef: "Начальник / инженер", taseron: "Подрядчик" } };
+
+const I = {
+  tr: {
+    appName: "Saha Uygunsuzluk", loading: "Yükleniyor…", offline: "İnternet yok — kayıtlar telefonda tutuluyor, bağlantı gelince gönderilecek.",
+    cfgTitle: "Firebase ayarı eksik", cfgText: "src/firebase-config.js dosyasına Firebase bilgileri girilmemiş. Kurulum rehberindeki 2. adıma bak.",
+    login: "Giriş", email: "E-posta", password: "Şifre", forgot: "Şifremi unuttum", firstSetup: "İlk kurulum (yeni hesap)",
+    firstSetupNote: "Sadece uygulamayı ilk kez kuran kişi içindir. Diğer kullanıcıları admin panelinden sen ekleyeceksin.",
+    adSoyad: "Ad soyad", createAcc: "Hesap oluştur", haveAcc: "Hesabım var, giriş yap",
+    setupTitle: "İlk kurulum", setupText: "Henüz admin yok. Bu hesap uygulamanın admini olacak.", setupBtn: "Beni admin yap", setupDone: "Admin hesabı hazır",
+    gorev: "Görevi", phGorev: "Örn. Начальник участка",
+    noAccessTitle: "Erişim yok", noAccessText: "Bu hesap için yetki tanımlanmamış. Adminden seni eklemesini iste.", inactiveText: "Hesabın pasif yapılmış. Adminle görüş.",
+    logout: "Çıkış yap", profile: "Profil", adminPanel: "Admin paneli", excel: "Excel",
+    st_acik: "Açık", st_kontrol: "Kontrol bekliyor", st_gec: "Termini geçmiş", st_kapali: "Kapatıldı",
+    search: "Ara: no, yer, firma, açıklama…", allCat: "Tüm kategoriler", allFirm: "Tüm firmalar", newBtn: "+ Yeni uygunsuzluk",
+    noMatch: "Bu filtreye uyan kayıt yok.", emptyStaff: "İlk uygunsuzluğu aşağıdaki kırmızı düğmeyle aç.", emptyTas: "Firmanıza açılmış uygunsuzluk yok.",
+    noPhotoShort: "Foto yok", terminShort: "Termin", gecikti: "gecikti", pending: "gönderilmedi", noPending: "UY-…",
+    pendingLong: "Bu kayıt henüz sunucuya gönderilmedi; internet gelince otomatik gidecek.",
+    back: "← Geri", save: "Kaydet", saving: "Kaydediliyor…", cancel: "Vazgeç", edit: "Düzenle",
+    newTitle: "Yeni uygunsuzluk", editTitle: "Düzenle", photos: "Fotoğraflar", addPhoto: "+ Fotoğraf",
+    photoHeader: "Fotoğraf", camera: "Kamerayla çek", gallery: "Galeriden seç",
+    fBaslik: "Kısa başlık", phBaslik: "Örn. Kolon paspayı yetersiz", blok: "Blok / Bölüm", phBlok: "Örn. Korpus 1", kat: "Kat", phKat: "Örn. 14", aks: "Aks / Yer", phAks: "Örn. B-4 / merdiven",
+    cat: "Kategori", sev: "Önem", desc: "Açıklama", phDesc: "Ne gördün, neden uygunsuz, ne yapılmalı?", resp: "Sorumlu firma", chooseFirm: "— Firma seç —", termin: "Termin",
+    noFirmsNote: "Henüz firma eklenmemiş. Admin panelinde Firmalar sekmesinden ekle.",
+    needTitle: "Kısa başlık yaz", created: "Kayıt açıldı", updated: "Güncellendi", savedOffline: "Telefona kaydedildi, internet gelince gönderilecek", syncErr: "Sunucu kaydı reddetti",
+    noPhoto: "Fotoğraf eklenmemiş", durum: "Durum", yer: "Yer", acan: "Açan", terminGecti: "termin geçti",
+    fixNote: "Düzeltme açıklaması", closeNote: "Kapanış notu", fixPhotos: "Taşeronun düzeltme fotoğrafları", closePhotos: "Kapanış fotoğrafları",
+    iFixed: "Düzelttim — kontrole gönder", sendFix: "Kontrole gönder", phFix: "Ne yapıldı?", needFixInfo: "Açıklama yaz ya da fotoğraf ekle",
+    changeStatus: "Durumu değiştir", approve: "Onayla ve kapat", reject: "Reddet, tekrar aç", closeSave: "Kapat ve kaydet",
+    statusNote: "Not (isteğe bağlı)", phStatusNote: "Örn. paspayı hâlâ yetersiz", statusUpd: "Durum güncellendi",
+    hOpen: "Açıldı", hFix: "Taşeron düzeltti, kontrole gönderdi", hClose: "Kapatıldı", hStatus: "Durum",
+    pdfTitle: "Taşerona tutanak (PDF)", pdfRu: "Rusça (Акт)", pdfTr: "Türkçe", prep: "Hazırlanıyor…", pdfErr: "PDF oluşturulamadı",
+    del: "Kaydı sil", delSure: "Emin misin? Silmek için tekrar bas", deleted: "Silindi",
+    maxPhotos: "Fotoğraf sınırına ulaşıldı", photoErr: "Fotoğraf eklenemedi",
+    rol: "Rol", firm: "Firma", profileNote: "Adın ve görevin tutanaklarda \"Düzenleyen / Выдал\" alanına yazılır.", changePass: "Şifre değiştirme e-postası gönder",
+    tab_users: "Kullanıcılar", tab_firms: "Firmalar", tab_settings: "Tutanak", addUser: "+ Kullanıcı ekle", editUser: "Kullanıcıyı düzenle", passive: "pasif",
+    tempPass: "Geçici şifre", tempPassNote: "Bu şifreyi kullanıcıya ilet. Kullanıcı girdikten sonra Profil'den şifresini değiştirebilir.",
+    rolesNote: "Admin: her şey. Şef: kayıt açar, düzenler, kapatır, PDF alır. Taşeron: sadece kendi firmasına açılan kayıtları görür, düzeltme fotoğrafı gönderir.",
+    activeUser: "Hesap aktif", sendReset: "Şifre sıfırlama e-postası gönder", resetSent: "Şifre sıfırlama e-postası gönderildi",
+    needFirm: "Taşeron için firma seç", needOnline: "Bu işlem için internet gerekli", selfAdmin: "Kendi admin yetkini kaldıramazsın", userCreated: "Kullanıcı oluşturuldu",
+    firmsNote: "Taşeron firmalar ve kendi ekiplerin. Kayıtlarda \"Sorumlu firma\" olarak seçilir; taşeron kullanıcılar bir firmaya bağlanır.",
+    phFirm: "Örn. ООО «СтройМонолит»", add: "Ekle", activate: "Aktif et", deactivate: "Pasif yap", noFirms: "Henüz firma yok",
+    settingsNote: "Her tutanağın başlığına yazılır.", setFirma: "Genel yüklenici (Генподрядчик)", setProje: "Obje (Объект)", saved: "Kaydedildi",
+    needEmail: "Önce e-postanı yaz", errLogin: "E-posta ya da şifre yanlış", errEmailUsed: "Bu e-posta zaten kayıtlı", errWeak: "Şifre en az 6 karakter olmalı",
+    errEmail: "E-posta adresi geçersiz", errNet: "İnternet bağlantısı yok", errMany: "Çok fazla deneme, biraz bekle", errGeneric: "Bir hata oldu",
+    readErr: "Kayıtlar okunamadı", katSuf: ". kat", yerYok: "Yer belirtilmedi",
+    xl: ["No", "Başlık", "Blok", "Kat", "Aks", "Kategori", "Önem", "Durum", "Sorumlu firma", "Termin", "Açılış", "Açan", "Kapanış", "Açıklama", "Düzeltme açıklaması", "Kapanış notu"],
+  },
+  ru: {
+    appName: "Несоответствия", loading: "Загрузка…", offline: "Нет интернета — записи сохраняются на телефоне и отправятся при появлении связи.",
+    cfgTitle: "Не настроен Firebase", cfgText: "В файл src/firebase-config.js не внесены данные Firebase. См. шаг 2 инструкции.",
+    login: "Вход", email: "E-mail", password: "Пароль", forgot: "Забыли пароль?", firstSetup: "Первичная настройка (новый аккаунт)",
+    firstSetupNote: "Только для того, кто впервые устанавливает приложение. Остальных пользователей добавит администратор.",
+    adSoyad: "ФИО", createAcc: "Создать аккаунт", haveAcc: "Уже есть аккаунт — войти",
+    setupTitle: "Первичная настройка", setupText: "Администратора ещё нет. Этот аккаунт станет администратором.", setupBtn: "Сделать меня администратором", setupDone: "Аккаунт администратора создан",
+    gorev: "Должность", phGorev: "Напр. Начальник участка",
+    noAccessTitle: "Нет доступа", noAccessText: "Для этого аккаунта не назначены права. Попросите администратора добавить вас.", inactiveText: "Ваш аккаунт отключён. Обратитесь к администратору.",
+    logout: "Выйти", profile: "Профиль", adminPanel: "Администрирование", excel: "Excel",
+    st_acik: "Открыто", st_kontrol: "На проверке", st_gec: "Просрочено", st_kapali: "Устранено",
+    search: "Поиск: №, место, организация, описание…", allCat: "Все категории", allFirm: "Все организации", newBtn: "+ Новое несоответствие",
+    noMatch: "Нет записей по этому фильтру.", emptyStaff: "Откройте первое несоответствие красной кнопкой внизу.", emptyTas: "Для вашей организации несоответствий нет.",
+    noPhotoShort: "Нет фото", terminShort: "Срок", gecikti: "просрочено", pending: "не отправлено", noPending: "UY-…",
+    pendingLong: "Запись ещё не отправлена на сервер; отправится автоматически при появлении интернета.",
+    back: "← Назад", save: "Сохранить", saving: "Сохранение…", cancel: "Отмена", edit: "Изменить",
+    newTitle: "Новое несоответствие", editTitle: "Изменить", photos: "Фотографии", addPhoto: "+ Фото",
+    photoHeader: "Фото", camera: "Снять камерой", gallery: "Выбрать из галереи",
+    fBaslik: "Краткое название", phBaslik: "Напр. Недостаточный защитный слой", blok: "Корпус / секция", phBlok: "Напр. Корпус 1", kat: "Этаж", phKat: "Напр. 14", aks: "Оси / место", phAks: "Напр. Б-4 / лестница",
+    cat: "Категория", sev: "Значимость", desc: "Описание", phDesc: "Что обнаружено, в чём нарушение, что нужно сделать?", resp: "Ответственная организация", chooseFirm: "— Выберите организацию —", termin: "Срок устранения",
+    noFirmsNote: "Организации ещё не добавлены. Добавьте их в разделе «Администрирование → Организации».",
+    needTitle: "Введите краткое название", created: "Запись создана", updated: "Обновлено", savedOffline: "Сохранено на телефоне, отправится при появлении интернета", syncErr: "Сервер отклонил запись",
+    noPhoto: "Фото не добавлены", durum: "Статус", yer: "Место", acan: "Выявил", terminGecti: "срок истёк",
+    fixNote: "Описание устранения", closeNote: "Примечание при закрытии", fixPhotos: "Фото устранения от подрядчика", closePhotos: "Фото при закрытии",
+    iFixed: "Устранено — отправить на проверку", sendFix: "Отправить на проверку", phFix: "Что сделано?", needFixInfo: "Добавьте описание или фото",
+    changeStatus: "Изменить статус", approve: "Принять и закрыть", reject: "Отклонить, открыть снова", closeSave: "Закрыть и сохранить",
+    statusNote: "Примечание (необязательно)", phStatusNote: "Напр. защитный слой всё ещё недостаточен", statusUpd: "Статус обновлён",
+    hOpen: "Открыто", hFix: "Подрядчик устранил, отправил на проверку", hClose: "Закрыто", hStatus: "Статус",
+    pdfTitle: "Акт для подрядчика (PDF)", pdfRu: "На русском (Акт)", pdfTr: "На турецком", prep: "Подготовка…", pdfErr: "Не удалось создать PDF",
+    del: "Удалить запись", delSure: "Точно? Нажмите ещё раз для удаления", deleted: "Удалено",
+    maxPhotos: "Достигнут лимит фото", photoErr: "Не удалось добавить фото",
+    rol: "Роль", firm: "Организация", profileNote: "ФИО и должность печатаются в акте в поле «Выдал».", changePass: "Отправить письмо для смены пароля",
+    tab_users: "Пользователи", tab_firms: "Организации", tab_settings: "Акт", addUser: "+ Добавить пользователя", editUser: "Изменить пользователя", passive: "отключён",
+    tempPass: "Временный пароль", tempPassNote: "Передайте пароль пользователю. После входа он сможет сменить его в профиле.",
+    rolesNote: "Администратор: всё. Начальник/инженер: создаёт, изменяет, закрывает записи, формирует акты. Подрядчик: видит только записи своей организации и отправляет фото устранения.",
+    activeUser: "Аккаунт активен", sendReset: "Отправить письмо для сброса пароля", resetSent: "Письмо для сброса пароля отправлено",
+    needFirm: "Выберите организацию для подрядчика", needOnline: "Для этого нужен интернет", selfAdmin: "Нельзя снять права администратора с себя", userCreated: "Пользователь создан",
+    firmsNote: "Субподрядчики и собственные бригады. Выбираются в записи как «Ответственная организация»; пользователи-подрядчики привязываются к организации.",
+    phFirm: "Напр. ООО «СтройМонолит»", add: "Добавить", activate: "Включить", deactivate: "Отключить", noFirms: "Организаций пока нет",
+    settingsNote: "Печатается в шапке каждого акта.", setFirma: "Генподрядчик", setProje: "Объект", saved: "Сохранено",
+    needEmail: "Сначала введите e-mail", errLogin: "Неверный e-mail или пароль", errEmailUsed: "Этот e-mail уже зарегистрирован", errWeak: "Пароль — не менее 6 символов",
+    errEmail: "Неверный e-mail", errNet: "Нет подключения к интернету", errMany: "Слишком много попыток, подождите", errGeneric: "Произошла ошибка",
+    readErr: "Не удалось прочитать записи", katSuf: " этаж", yerYok: "Место не указано",
+    xl: ["№", "Название", "Корпус", "Этаж", "Оси", "Категория", "Значимость", "Статус", "Ответственная организация", "Срок", "Открыто", "Выявил", "Закрыто", "Описание", "Описание устранения", "Примечание при закрытии"],
+  },
+};
+
+let lang = "tr";
+try { lang = localStorage.getItem("uy-lang") || ((navigator.language || "").startsWith("ru") ? "ru" : "tr"); } catch {}
+if (!I[lang]) lang = "tr";
+
+export const getLang = () => lang;
+export function setLang(l) { if (!I[l]) return; lang = l; document.documentElement.lang = l; try { localStorage.setItem("uy-lang", l); } catch {} }
+document.documentElement.lang = lang;
+
+export function t(key, arg, lg = lang) { const v = I[lg][key] ?? I.tr[key] ?? key; return typeof v === "function" ? v(arg) : v; }
+export const catN = (c) => (lang === "ru" ? KAT_RU[c] || c : c);
+export const sevN = (o) => (lang === "ru" ? SEV_RU[o] || o : o);
+export const durN = (d) => DUR[lang][d] || "";
+export const rolN = (r) => ROL[lang][r] || r || "";

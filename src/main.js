@@ -1,0 +1,642 @@
+// Saha Uygunsuzluk — ana uygulama
+import { initializeApp } from "firebase/app";
+import {
+  initializeAuth, indexedDBLocalPersistence, inMemoryPersistence, onAuthStateChanged,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail,
+} from "firebase/auth";
+import {
+  initializeFirestore, persistentLocalCache, persistentSingleTabManager,
+  doc, collection, query, where, onSnapshot, getDoc, setDoc, updateDoc, writeBatch, runTransaction,
+} from "firebase/firestore";
+import * as XLSX from "xlsx";
+import { firebaseConfig } from "./firebase-config.js";
+import { t, getLang, setLang, KATEGORI, ONEM, DURUMLAR, catN, sevN, durN, rolN } from "./i18n.js";
+import { pickPhotos, saveAndShare, onBackButton, exitApp } from "./native.js";
+import { makePdf } from "./pdf.js";
+
+/* ---------- yardımcılar ---------- */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+const fmt = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join(".") : "—");
+const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString(getLang() === "ru" ? "ru-RU" : "tr-TR", { dateStyle: "short", timeStyle: "short" }) : "—");
+const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+const toast = (m) => { const el = $("#toast"); el.textContent = m; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (el.style.display = "none"), 3000); };
+const noStr = (i) => (i.no ? "UY-" + String(i.no).padStart(3, "0") : t("noPending"));
+const yer = (i, lg) => [i.blok, i.kat ? i.kat + t("katSuf", null, lg) : "", i.aks].filter(Boolean).join(" · ") || t("yerYok", null, lg);
+const isLate = (i) => i.durum !== "kapali" && i.termin && i.termin < today();
+const authErr = (e) => {
+  const c = e?.code || "";
+  if (c.includes("invalid-credential") || c.includes("wrong-password") || c.includes("user-not-found")) return t("errLogin");
+  if (c.includes("email-already-in-use")) return t("errEmailUsed");
+  if (c.includes("weak-password")) return t("errWeak");
+  if (c.includes("invalid-email")) return t("errEmail");
+  if (c.includes("network")) return t("errNet");
+  if (c.includes("too-many-requests")) return t("errMany");
+  return t("errGeneric") + " (" + c + ")";
+};
+// Belge yazarken: internet yoksa beklemeden devam et (Firestore sonra gönderir)
+const commitSoft = (p) => {
+  p.catch((e) => toast(t("syncErr") + " (" + (e?.code || "?") + ")"));
+  if (!navigator.onLine) return Promise.resolve();
+  return Promise.race([p, new Promise((r) => setTimeout(r, 6000))]);
+};
+
+/* ---------- fotoğraf sıkıştırma ---------- */
+function shrink(dataUrl, max, q) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.onload = () => {
+      const s = Math.min(1, max / Math.max(im.width, im.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+      c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      res(c.toDataURL("image/jpeg", q));
+    };
+    im.onerror = rej; im.src = dataUrl;
+  });
+}
+async function newPhotos() {
+  const raw = await pickPhotos({ header: t("photoHeader"), camera: t("camera"), gallery: t("gallery"), cancel: t("cancel") });
+  const out = [];
+  for (const r of raw) {
+    try {
+      let full = await shrink(r, 1280, 0.7);
+      if (full.length > 850000) full = await shrink(r, 1024, 0.6);
+      out.push({ id: rid(), th: await shrink(r, 320, 0.6), full, isNew: true });
+    } catch { toast(t("photoErr")); }
+  }
+  return out;
+}
+const fullCache = new Map();
+async function fullPhoto(ncrId, p) {
+  if (p.full) return p.full;
+  if (fullCache.has(p.id)) return fullCache.get(p.id);
+  try {
+    const s = await getDoc(doc(db, "ncr", ncrId, "foto", p.id));
+    if (s.exists()) { fullCache.set(p.id, s.data().d); return s.data().d; }
+  } catch {}
+  return p.th;
+}
+
+/* ---------- Firebase ---------- */
+const configured = !String(firebaseConfig.apiKey).startsWith("BURAYA");
+let fbApp, auth, db;
+if (configured) {
+  fbApp = initializeApp(firebaseConfig);
+  auth = initializeAuth(fbApp, { persistence: indexedDBLocalPersistence });
+  db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentSingleTabManager() }) });
+}
+
+/* ---------- durum ---------- */
+const S = {
+  user: null, profile: null, firms: {}, ayar: {}, items: [], ready: false, users: [],
+  filt: "", q: "", cat: "", firm: "", online: navigator.onLine, loginMode: "login",
+};
+let subs = [], profileUnsub = null, mainStarted = "";
+const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
+const isStaff = () => ["admin", "sef"].includes(S.profile?.rol);
+const isAdmin = () => S.profile?.rol === "admin";
+
+/* ---------- kabuk ---------- */
+const app = $("#app");
+app.innerHTML = `<div id="view"></div><div id="sheet" class="sheet" role="dialog" aria-modal="true"></div><div id="sheet2" class="sheet" role="dialog" aria-modal="true"></div>`;
+const view = $("#view");
+const langToggle = () => `<div class="lang" role="group" aria-label="Dil / Язык">${["tr", "ru"].map((l) => `<button type="button" data-a="lang" data-l="${l}" aria-pressed="${getLang() === l}">${l.toUpperCase()}</button>`).join("")}</div>`;
+const offBanner = () => `<div class="offline" id="offline" ${S.online ? "hidden" : ""}>${esc(t("offline"))}</div>`;
+
+function openSheet(html, id = "sheet") { const s = $("#" + id); s.innerHTML = html; s.classList.add("on"); s.scrollTop = 0; }
+function closeSheet(id) {
+  if (id) { $("#" + id).classList.remove("on"); return; }
+  const s2 = $("#sheet2"); if (s2.classList.contains("on")) { s2.classList.remove("on"); return; }
+  $("#sheet").classList.remove("on");
+}
+const sheetOpen = (kind, id = "sheet") => $("#" + id).classList.contains("on") && $("#" + id).dataset.kind === kind;
+const bar = (title, right = "") => `<div class="bar"><button type="button" data-a="close">${esc(t("back"))}</button><h2>${esc(title)}</h2>${right || "<span></span>"}</div>`;
+
+/* ---------- giriş / kurulum ekranları ---------- */
+function viewSimple(title, body) {
+  view.innerHTML = `<div class="auth"><div class="authtop"><h1>${esc(t("appName"))}</h1>${langToggle()}</div><div class="card">${title ? `<h2>${esc(title)}</h2>` : ""}${body}</div></div>`;
+}
+function viewConfigMissing() { viewSimple(t("cfgTitle"), `<p>${esc(t("cfgText"))}</p>`); }
+function viewLoading() { viewSimple("", `<p class="muted">${esc(t("loading"))}</p>`); }
+function viewLogin() {
+  const create = S.loginMode === "create";
+  viewSimple(create ? t("firstSetup") : t("login"), `
+    ${create ? `<p class="muted">${esc(t("firstSetupNote"))}</p><label>${esc(t("adSoyad"))}<input id="lAd" autocomplete="name"></label>` : ""}
+    <label>${esc(t("email"))}<input id="lEmail" type="email" autocomplete="username" inputmode="email"></label>
+    <label>${esc(t("password"))}<input id="lPass" type="password" autocomplete="${create ? "new-password" : "current-password"}"></label>
+    <button class="primary wide" type="button" data-a="${create ? "doCreate" : "doLogin"}">${esc(create ? t("createAcc") : t("login"))}</button>
+    <div class="links">${create
+      ? `<button type="button" class="link" data-a="mode" data-m="login">${esc(t("haveAcc"))}</button>`
+      : `<button type="button" class="link" data-a="forgot">${esc(t("forgot"))}</button><button type="button" class="link" data-a="mode" data-m="create">${esc(t("firstSetup"))}</button>`}</div>`);
+}
+function viewSetup() {
+  viewSimple(t("setupTitle"), `<p>${esc(t("setupText"))}</p>
+    <label>${esc(t("adSoyad"))}<input id="sAd" value="${esc(S.pendingName || "")}"></label>
+    <label>${esc(t("gorev"))}<input id="sGorev" placeholder="${esc(t("phGorev"))}"></label>
+    <button class="primary wide" type="button" data-a="doSetup">${esc(t("setupBtn"))}</button>
+    <button type="button" class="link" data-a="logout">${esc(t("logout"))}</button>`);
+}
+function viewNoAccess(inactive) {
+  viewSimple(t("noAccessTitle"), `<p>${esc(inactive ? t("inactiveText") : t("noAccessText"))}</p><p class="muted">${esc(S.user?.email || "")}</p>
+    <button type="button" class="wide" data-a="logout">${esc(t("logout"))}</button>`);
+}
+
+/* ---------- ana ekran ---------- */
+function viewMain() {
+  const st = isStaff();
+  view.innerHTML = `${offBanner()}<div class="wrap">
+    <div class="top"><div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.rol === "taseron" ? " · " + esc(S.firms[S.profile.firmaId]?.ad || "") : ""}</div></div>${langToggle()}</div>
+    <div class="hbtns">
+      <button type="button" data-a="profile">${esc(t("profile"))}</button>
+      ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}</button>` : ""}
+      ${st ? `<button type="button" data-a="excel">${esc(t("excel"))}</button>` : ""}
+    </div>
+    <div class="stats" id="stats"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="${esc(t("search"))}" value="${esc(S.q)}">
+      <select id="fCat"></select>
+      ${st ? `<select id="fFirm"></select>` : ""}
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+  ${st ? `<button class="primary fab" type="button" data-a="new">${esc(t("newBtn"))}</button>` : ""}`;
+  renderSelects(); renderList();
+}
+function renderSelects() {
+  const fc = $("#fCat"); if (fc) { fc.innerHTML = `<option value="">${esc(t("allCat"))}</option>` + KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join(""); fc.value = S.cat; }
+  const ff = $("#fFirm"); if (ff) { ff.innerHTML = `<option value="">${esc(t("allFirm"))}</option>` + firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join(""); ff.value = S.firm; }
+}
+const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f })).filter((f) => all || f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
+
+function renderList() {
+  const stats = $("#stats"), list = $("#list"); if (!stats || !list) return;
+  const n = (f) => S.items.filter(f).length;
+  const tiles = [["acik", "open", n((i) => i.durum === "acik")], ["kontrol", "check", n((i) => i.durum === "kontrol")], ["gec", "late", n(isLate)], ["kapali", "closed", n((i) => i.durum === "kapali")]];
+  stats.innerHTML = tiles.map(([f, cls, v]) => `<button class="stat ${cls}" type="button" data-a="filt" data-f="${f}" aria-pressed="${S.filt === f}"><b>${S.ready ? v : "–"}</b><span>${esc(t("st_" + f))}</span></button>`).join("");
+  const q = S.q.trim().toLocaleLowerCase();
+  const order = { Kritik: 0, "Yüksek": 1, Orta: 2, "Düşük": 3 }, dOrder = { kontrol: 0, acik: 1, kapali: 2 };
+  const rows = S.items.filter((i) => {
+    if (S.filt === "gec" ? !isLate(i) : S.filt && i.durum !== S.filt) return false;
+    if (S.cat && i.kategori !== S.cat) return false;
+    if (S.firm && i.firmaId !== S.firm) return false;
+    if (q && ![noStr(i), i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q)) return false;
+    return true;
+  }).sort((a, b) => (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) || (order[a.onem] ?? 9) - (order[b.onem] ?? 9) || (b.acilis || "").localeCompare(a.acilis || ""));
+  if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
+  if (!rows.length) { list.innerHTML = `<div class="empty">${esc(S.items.length ? t("noMatch") : isStaff() ? t("emptyStaff") : t("emptyTas"))}</div>`; return; }
+  list.innerHTML = rows.map((i) => {
+    const th = (i.fotolar || [])[0]?.th;
+    return `<button class="item d-${esc(i.durum)}" type="button" data-a="det" data-id="${esc(i._id)}">
+      ${th && th.startsWith("data:image/") ? `<img class="thumb" src="${esc(th)}" alt="">` : `<div class="thumb">${esc(t("noPhotoShort"))}</div>`}
+      <div><h3>${esc(noStr(i))} · ${esc(i.baslik)}</h3>
+      <div class="meta"><span>${esc(yer(i))}</span><span>${esc(catN(i.kategori))}</span></div>
+      <div class="meta mt"><span class="tag sev-${esc(i.onem)}">${esc(sevN(i.onem))}</span><span class="dur">${esc(durN(i.durum))}</span>
+      ${i.firmaAd ? `<span>${esc(i.firmaAd)}</span>` : ""}
+      <span class="${isLate(i) ? "late-t" : ""}">${esc(t("terminShort"))} ${esc(fmt(i.termin))}${isLate(i) ? " · " + esc(t("gecikti")) : ""}</span>
+      ${i._pending ? `<span class="pend">${esc(t("pending"))}</span>` : ""}</div></div></button>`;
+  }).join("");
+}
+
+/* ---------- kayıt formu (şef/admin) ---------- */
+let F = null; // açık form durumu
+function openForm(item) {
+  F = { id: item?._id || null, photos: (item?.fotolar || []).map((p) => ({ ...p })), removed: [], onem: item?.onem || "Orta" };
+  const d = new Date(); d.setDate(d.getDate() + 3);
+  const firms = firmList();
+  openSheet(`${bar(item ? t("editTitle") + " " + noStr(item) : t("newTitle"), `<button class="primary" type="button" data-a="saveForm">${esc(t("save"))}</button>`)}
+  <div class="form">
+    <div><div class="lbl">${esc(t("photos"))}</div><div class="photos" id="fPhotos"></div></div>
+    <label>${esc(t("fBaslik"))}<input id="fBaslik" maxlength="120" placeholder="${esc(t("phBaslik"))}" value="${esc(item?.baslik || "")}"></label>
+    <div class="row">
+      <label>${esc(t("blok"))}<input id="fBlok" list="dlBlok" placeholder="${esc(t("phBlok"))}" value="${esc(item?.blok ?? S.items[0]?.blok ?? "")}"></label>
+      <label>${esc(t("kat"))}<input id="fKat" list="dlKat" placeholder="${esc(t("phKat"))}" value="${esc(item?.kat || "")}"></label>
+      <label>${esc(t("aks"))}<input id="fAks" placeholder="${esc(t("phAks"))}" value="${esc(item?.aks || "")}"></label>
+    </div>
+    <label>${esc(t("cat"))}<select id="fKategori">${KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join("")}</select></label>
+    <div><div class="lbl">${esc(t("sev"))}</div><div class="seg" id="fOnem"></div></div>
+    <label>${esc(t("desc"))}<textarea id="fAciklama" placeholder="${esc(t("phDesc"))}">${esc(item?.aciklama || "")}</textarea></label>
+    <div class="row">
+      <label>${esc(t("resp"))}<select id="fFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
+      <label>${esc(t("termin"))}<input id="fTermin" type="date" value="${esc(item?.termin || d.toISOString().slice(0, 10))}"></label>
+    </div>
+    ${!firms.length ? `<p class="note">${esc(t("noFirmsNote"))}</p>` : ""}
+    <datalist id="dlBlok">${[...new Set(S.items.map((i) => i.blok).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join("")}</datalist>
+    <datalist id="dlKat">${[...new Set(S.items.map((i) => i.kat).filter(Boolean))].map((v) => `<option value="${esc(v)}">`).join("")}</datalist>
+  </div>`);
+  $("#sheet").dataset.kind = "form";
+  $("#fKategori").value = item?.kategori || KATEGORI[0];
+  $("#fFirma").value = item?.firmaId || "";
+  drawOnem(); drawFormPhotos();
+}
+function drawOnem() { $("#fOnem").innerHTML = ONEM.map((o) => `<button type="button" data-a="onem" data-o="${esc(o)}" aria-pressed="${o === F.onem}">${esc(sevN(o))}</button>`).join(""); }
+function photoGrid(list, actRemove) {
+  return list.map((p, k) => `<figure><img src="${esc(p.th)}" alt=""><button type="button" class="x" data-a="${actRemove}" data-k="${k}" aria-label="✕">✕</button></figure>`).join("");
+}
+function drawFormPhotos() {
+  $("#fPhotos").innerHTML = photoGrid(F.photos, "rmPhoto") + `<button type="button" class="addph" data-a="addPhoto">${esc(t("addPhoto"))}</button>`;
+}
+async function saveForm() {
+  const baslik = $("#fBaslik").value.trim();
+  if (!baslik) { $("#fBaslik").focus(); toast(t("needTitle")); return; }
+  const firmaId = $("#fFirma").value;
+  const now = new Date().toISOString();
+  const body = {
+    baslik, blok: $("#fBlok").value.trim(), kat: $("#fKat").value.trim(), aks: $("#fAks").value.trim(),
+    kategori: $("#fKategori").value, onem: F.onem, aciklama: $("#fAciklama").value.trim(),
+    firmaId, firmaAd: S.firms[firmaId]?.ad || "", termin: $("#fTermin").value,
+    fotolar: F.photos.map((p) => ({ id: p.id, th: p.th })), guncelleme: now,
+  };
+  const ref = F.id ? doc(db, "ncr", F.id) : doc(collection(db, "ncr"));
+  const b = writeBatch(db);
+  if (F.id) b.update(ref, body);
+  else b.set(ref, { ...body, no: null, durum: "acik", acan: S.user.uid, acanAd: S.profile.ad || S.user.email, acilis: now, gecmis: [{ t: now, k: "open", u: S.profile.ad || "" }] });
+  for (const p of F.photos.filter((p) => p.isNew)) b.set(doc(db, "ncr", ref.id, "foto", p.id), { d: p.full, tur: "tespit", t: now });
+  for (const id of F.removed) b.delete(doc(db, "ncr", ref.id, "foto", id));
+  const btn = $("[data-a=saveForm]"); btn.disabled = true; btn.textContent = t("saving");
+  const p = b.commit();
+  p.then(assignNumbers, () => {});
+  await commitSoft(p);
+  F.photos.filter((x) => x.isNew).forEach((x) => fullCache.set(x.id, x.full));
+  closeSheet("sheet");
+  toast(navigator.onLine ? (F.id ? t("updated") : t("created")) : t("savedOffline"));
+  F = null;
+}
+
+/* ---------- numara verme (internet varken) ---------- */
+let numbering = false;
+async function assignNumbers() {
+  if (numbering || !navigator.onLine || !isStaff()) return;
+  numbering = true;
+  try {
+    for (const i of S.items.filter((x) => !x.no && x.acan === S.user.uid)) {
+      const ref = doc(db, "ncr", i._id), cnt = doc(db, "config", "counter");
+      await runTransaction(db, async (tx) => {
+        const [c, cur] = [await tx.get(cnt), await tx.get(ref)];
+        if (!cur.exists() || cur.data().no) return;
+        const n = (c.exists() ? c.data().n : 0) + 1;
+        tx.set(cnt, { n }); tx.update(ref, { no: n });
+      });
+    }
+  } catch (e) { console.warn("numara", e); }
+  numbering = false;
+}
+
+/* ---------- detay ---------- */
+let curId = null, D = { note: "", photos: [], mode: "" };
+function openDet(id) {
+  curId = id; D = { note: "", photos: [], mode: "" };
+  renderDet(); $("#sheet").dataset.kind = "det"; $("#sheet").classList.add("on"); $("#sheet").scrollTop = 0;
+}
+function renderDet() {
+  const i = S.items.find((x) => x._id === curId);
+  const s = $("#sheet");
+  if (!i) { s.classList.remove("on"); return; }
+  const st = isStaff(), tas = S.profile.rol === "taseron";
+  const imgs = (arr, sec) => (arr || []).map((p) => `<div class="big"><img data-full="${esc(p.id)}" data-sec="${sec}" src="${esc(p.th)}" alt=""></div>`).join("");
+  const action = (() => {
+    if (tas && i.durum === "acik") return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
+    if (!st) return "";
+    if (D.mode === "close") return fixBlock("doClose", t("closeSave"));
+    return `<div><div class="lbl">${esc(t("changeStatus"))}</div>
+      ${i.durum === "kontrol" ? `<div class="pdfrow"><button class="ok" type="button" data-a="mode2" data-m="close">${esc(t("approve"))}</button><button type="button" data-a="setDur" data-d="acik">${esc(t("reject"))}</button></div>`
+        : `<div class="seg">${DURUMLAR.map((k) => `<button type="button" data-a="setDur" data-d="${k}" aria-pressed="${i.durum === k}">${esc(durN(k))}</button>`).join("")}</div>`}
+      <label class="mt">${esc(t("statusNote"))}<input id="dNote" placeholder="${esc(t("phStatusNote"))}"></label></div>`;
+  })();
+  s.innerHTML = `${bar(noStr(i), st ? `<button type="button" data-a="edit">${esc(t("edit"))}</button>` : "")}
+  <div class="form">
+    <h2>${esc(i.baslik)}</h2>
+    ${i._pending ? `<div class="pendbox">${esc(t("pendingLong"))}</div>` : ""}
+    ${imgs(i.fotolar, "f") || `<div class="empty">${esc(t("noPhoto"))}</div>`}
+    <dl class="kv">
+      <dt>${esc(t("durum"))}</dt><dd><b>${esc(durN(i.durum))}</b>${isLate(i) ? ` · <span class="late-t">${esc(t("terminGecti"))}</span>` : ""}</dd>
+      <dt>${esc(t("yer"))}</dt><dd>${esc(yer(i))}</dd>
+      <dt>${esc(t("cat"))}</dt><dd>${esc(catN(i.kategori))}</dd>
+      <dt>${esc(t("sev"))}</dt><dd><span class="tag sev-${esc(i.onem)}">${esc(sevN(i.onem))}</span></dd>
+      <dt>${esc(t("resp"))}</dt><dd>${esc(i.firmaAd || "—")}</dd>
+      <dt>${esc(t("termin"))}</dt><dd>${esc(fmt(i.termin))}</dd>
+      <dt>${esc(t("acan"))}</dt><dd>${esc(i.acanAd || "—")} · ${esc(fmtDT(i.acilis))}</dd>
+      <dt>${esc(t("desc"))}</dt><dd class="pre">${esc(i.aciklama || "—")}</dd>
+      ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(i.duzeltmeNot)}</dd>` : ""}
+      ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(i.kapanisNot)}</dd>` : ""}
+    </dl>
+    ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
+    ${(i.kapanisFoto || []).length ? `<h3>${esc(t("closePhotos"))}</h3>${imgs(i.kapanisFoto, "k")}` : ""}
+    ${action}
+    ${st ? `<div><div class="lbl">${esc(t("pdfTitle"))}</div><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
+    <div class="hist">${(i.gecmis || []).map((h) => `<div>${esc(fmtDT(h.t))} — ${esc(histTxt(h))}</div>`).join("")}</div>
+    ${isAdmin() ? `<button type="button" class="danger" data-a="del">${esc(t("del"))}</button>` : ""}
+  </div>`;
+  // tam boy fotoğrafları arka planda yükle
+  s.querySelectorAll("img[data-full]").forEach(async (im) => {
+    const arr = im.dataset.sec === "f" ? i.fotolar : im.dataset.sec === "d" ? i.duzeltmeFoto : i.kapanisFoto;
+    const p = (arr || []).find((x) => x.id === im.dataset.full);
+    if (p) { const src = await fullPhoto(i._id, p); if (src && src.startsWith("data:image/")) im.src = src; }
+  });
+}
+function fixBlock(act, label) {
+  return `<div class="fixbox"><label>${esc(act === "sendFix" ? t("fixNote") : t("closeNote"))}<textarea id="dText" placeholder="${esc(t("phFix"))}">${esc(D.note)}</textarea></label>
+    <div class="photos">${photoGrid(D.photos, "rmD")}<button type="button" class="addph" data-a="addD">${esc(t("addPhoto"))}</button></div>
+    <div class="pdfrow"><button type="button" data-a="mode2" data-m="">${esc(t("cancel"))}</button><button class="primary" type="button" data-a="${act}">${esc(label)}</button></div></div>`;
+}
+function histTxt(h) {
+  const base = h.k === "open" ? t("hOpen") : h.k === "fix" ? t("hFix") : h.k === "close" ? t("hClose") : h.k === "status" ? t("hStatus") + ": " + durN(h.d) : h.m || "";
+  return base + (h.u ? " (" + h.u + ")" : "") + (h.n ? " — " + h.n : "");
+}
+async function writeStatus(i, patch, entry, photos, tur) {
+  const now = new Date().toISOString();
+  const b = writeBatch(db);
+  for (const p of photos) b.set(doc(db, "ncr", i._id, "foto", p.id), { d: p.full, tur, t: now });
+  b.update(doc(db, "ncr", i._id), { ...patch, guncelleme: now, gecmis: [...(i.gecmis || []), { t: now, u: S.profile.ad || "", ...entry }] });
+  photos.forEach((p) => fullCache.set(p.id, p.full));
+  await commitSoft(b.commit());
+  D = { note: "", photos: [], mode: "" };
+  toast(navigator.onLine ? t("statusUpd") : t("savedOffline"));
+  renderDet();
+}
+
+/* ---------- PDF & Excel ---------- */
+async function doPdf(lg, btn) {
+  const i = S.items.find((x) => x._id === curId); if (!i) return;
+  const old = btn.textContent; btn.disabled = true; btn.textContent = t("prep");
+  try {
+    const load = async (arr) => Promise.all((arr || []).map((p) => fullPhoto(i._id, p)));
+    const photos = { f: await load((i.fotolar || []).slice(0, 4)), k: await load([...(i.duzeltmeFoto || []), ...(i.kapanisFoto || [])].slice(0, 2)) };
+    const b64 = await makePdf({ i, lg, ayar: S.ayar, profile: S.profile, photos, noStr: noStr(i), yer: yer(i, lg), fmt });
+    await saveAndShare(`${lg === "ru" ? "Akt" : "Tutanak"}_${noStr(i)}.pdf`, b64, "application/pdf");
+  } catch (e) { console.error(e); toast(t("pdfErr")); }
+  btn.disabled = false; btn.textContent = old;
+}
+async function doExcel() {
+  const head = t("xl");
+  const rows = S.items.slice().sort((a, b) => (a.no || 1e9) - (b.no || 1e9)).map((i) => [noStr(i), i.baslik, i.blok, i.kat, i.aks, catN(i.kategori), sevN(i.onem), durN(i.durum), i.firmaAd, fmt(i.termin), fmt(i.acilis), i.acanAd, i.kapanis ? fmt(i.kapanis) : "", i.aciklama, i.duzeltmeNot || "", i.kapanisNot || ""]);
+  const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
+  ws["!cols"] = head.map((_, k) => ({ wch: [10, 34, 12, 6, 10, 22, 11, 16, 24, 11, 11, 18, 11, 50, 40, 40][k] || 14 }));
+  const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, getLang() === "ru" ? "Несоответствия" : "Uygunsuzluklar");
+  try { await saveAndShare(`${getLang() === "ru" ? "Nesootvetstviya" : "Uygunsuzluklar"}_${today()}.xlsx`, XLSX.write(wb, { type: "base64", bookType: "xlsx" }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); }
+  catch (e) { toast(t("errGeneric")); }
+}
+
+/* ---------- profil ---------- */
+function openProfile() {
+  openSheet(`${bar(t("profile"), `<button class="primary" type="button" data-a="saveProfile">${esc(t("save"))}</button>`)}
+  <div class="form">
+    <dl class="kv"><dt>${esc(t("email"))}</dt><dd>${esc(S.user.email)}</dd><dt>${esc(t("rol"))}</dt><dd>${esc(rolN(S.profile.rol))}</dd>
+    ${S.profile.firmaId ? `<dt>${esc(t("firm"))}</dt><dd>${esc(S.firms[S.profile.firmaId]?.ad || "")}</dd>` : ""}</dl>
+    <label>${esc(t("adSoyad"))}<input id="pAd" value="${esc(S.profile.ad || "")}"></label>
+    <label>${esc(t("gorev"))}<input id="pGorev" value="${esc(S.profile.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
+    <p class="note">${esc(t("profileNote"))}</p>
+    <button type="button" data-a="resetMine">${esc(t("changePass"))}</button>
+    <button type="button" class="danger" data-a="logout">${esc(t("logout"))}</button>
+    <p class="note">v${esc(window.APP_VERSION || "1.0")}</p>
+  </div>`);
+  $("#sheet").dataset.kind = "profile";
+}
+
+/* ---------- admin paneli ---------- */
+let adminTab = "users", usersUnsub = null;
+function openAdmin() {
+  if (!usersUnsub) usersUnsub = onSnapshot(collection(db, "users"), (s) => { S.users = s.docs.map((d) => ({ id: d.id, ...d.data() })); if (sheetOpen("admin") && adminTab === "users") renderAdmin(); }, () => {});
+  $("#sheet").dataset.kind = "admin"; renderAdmin(); $("#sheet").classList.add("on"); $("#sheet").scrollTop = 0;
+}
+function renderAdmin() {
+  const tabs = ["users", "firms", "settings"].map((k) => `<button type="button" data-a="atab" data-t="${k}" aria-pressed="${adminTab === k}">${esc(t("tab_" + k))}</button>`).join("");
+  let body = "";
+  if (adminTab === "users") {
+    const us = S.users.slice().sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
+    body = `<button class="primary wide" type="button" data-a="userForm">${esc(t("addUser"))}</button>
+      <div class="rows">${us.map((u) => `<button type="button" class="urow ${u.aktif === false ? "off" : ""}" data-a="userForm" data-id="${esc(u.id)}">
+        <b>${esc(u.ad || "—")}</b><span>${esc(u.email || "")}</span><span class="tag">${esc(rolN(u.rol))}${u.firmaId ? " · " + esc(S.firms[u.firmaId]?.ad || "") : ""}</span>${u.aktif === false ? `<span class="tag off">${esc(t("passive"))}</span>` : ""}</button>`).join("")}</div>`;
+  } else if (adminTab === "firms") {
+    body = `<p class="note">${esc(t("firmsNote"))}</p>
+      <div class="addrow"><input id="newFirm" placeholder="${esc(t("phFirm"))}"><button class="primary" type="button" data-a="addFirm">${esc(t("add"))}</button></div>
+      <div class="rows">${firmList(true).map((f) => `<div class="frow ${f.aktif === false ? "off" : ""}"><input data-fid="${esc(f.id)}" value="${esc(f.ad)}" aria-label="${esc(t("firm"))}">
+        <button type="button" data-a="saveFirm" data-id="${esc(f.id)}">${esc(t("save"))}</button>
+        <button type="button" data-a="toggleFirm" data-id="${esc(f.id)}">${esc(f.aktif === false ? t("activate") : t("deactivate"))}</button></div>`).join("") || `<div class="empty">${esc(t("noFirms"))}</div>`}</div>`;
+  } else {
+    body = `<p class="note">${esc(t("settingsNote"))}</p>
+      <label>${esc(t("setFirma"))}<input id="aFirma" value="${esc(S.ayar.firma || "")}" placeholder="ООО «…»"></label>
+      <label>${esc(t("setProje"))}<input id="aProje" value="${esc(S.ayar.proje || "")}" placeholder="ЖК «…», корпус 1"></label>
+      <button class="primary wide" type="button" data-a="saveAyar">${esc(t("save"))}</button>`;
+  }
+  $("#sheet").innerHTML = `${bar(t("adminPanel"))}<div class="form"><div class="seg tabs">${tabs}</div>${body}</div>`;
+}
+function openUserForm(id) {
+  const u = id ? S.users.find((x) => x.id === id) : null;
+  openSheet(`${bar(u ? t("editUser") : t("addUser"), `<button class="primary" type="button" data-a="saveUser" ${u ? `data-id="${esc(u.id)}"` : ""}>${esc(t("save"))}</button>`)}
+  <div class="form">
+    <label>${esc(t("adSoyad"))}<input id="uAd" value="${esc(u?.ad || "")}"></label>
+    ${u ? `<dl class="kv"><dt>${esc(t("email"))}</dt><dd>${esc(u.email)}</dd></dl>`
+        : `<label>${esc(t("email"))}<input id="uEmail" type="email" inputmode="email"></label>
+           <label>${esc(t("tempPass"))}<input id="uPass" type="text" value="${esc(rid().slice(0, 8))}"></label><p class="note">${esc(t("tempPassNote"))}</p>`}
+    <label>${esc(t("gorev"))}<input id="uGorev" value="${esc(u?.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
+    <label>${esc(t("rol"))}<select id="uRol">${["sef", "taseron", "admin"].map((r) => `<option value="${r}">${esc(rolN(r))}</option>`).join("")}</select></label>
+    <label id="uFirmWrap">${esc(t("firm"))}<select id="uFirma"><option value="">${esc(t("chooseFirm"))}</option>${firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
+    <p class="note">${esc(t("rolesNote"))}</p>
+    ${u ? `<label class="check"><input type="checkbox" id="uAktif" ${u.aktif !== false ? "checked" : ""}> ${esc(t("activeUser"))}</label>
+           <button type="button" data-a="resetUser" data-email="${esc(u.email)}">${esc(t("sendReset"))}</button>` : ""}
+  </div>`, "sheet2");
+  $("#sheet2").dataset.kind = "user";
+  $("#uRol").value = u?.rol || "sef"; $("#uFirma").value = u?.firmaId || "";
+  const sync = () => ($("#uFirmWrap").style.display = $("#uRol").value === "taseron" ? "" : "none");
+  $("#uRol").addEventListener("change", sync); sync();
+}
+async function saveUser(id, btn) {
+  const rol = $("#uRol").value, firmaId = rol === "taseron" ? $("#uFirma").value : "";
+  if (rol === "taseron" && !firmaId) { toast(t("needFirm")); return; }
+  const data = { ad: $("#uAd").value.trim(), gorev: $("#uGorev").value.trim(), rol, firmaId };
+  if (!navigator.onLine) { toast(t("needOnline")); return; }
+  btn.disabled = true;
+  try {
+    if (id) {
+      if (id === S.user.uid && (rol !== "admin" || !$("#uAktif").checked)) { toast(t("selfAdmin")); btn.disabled = false; return; }
+      await updateDoc(doc(db, "users", id), { ...data, aktif: $("#uAktif").checked });
+    } else {
+      const email = $("#uEmail").value.trim(), pass = $("#uPass").value;
+      if (!email || pass.length < 6) { toast(t("errWeak")); btn.disabled = false; return; }
+      // Admin'in oturumunu bozmadan yeni kullanıcı oluşturmak için ikinci bir Firebase örneği
+      const sec = initializeApp(firebaseConfig, "ikincil-" + rid());
+      const secAuth = initializeAuth(sec, { persistence: inMemoryPersistence });
+      const cred = await createUserWithEmailAndPassword(secAuth, email, pass);
+      await signOut(secAuth);
+      await setDoc(doc(db, "users", cred.user.uid), { ...data, email, aktif: true, olusturma: new Date().toISOString() });
+      toast(t("userCreated"));
+    }
+    closeSheet("sheet2");
+  } catch (e) { toast(authErr(e)); }
+  btn.disabled = false;
+}
+
+/* ---------- oturum akışı ---------- */
+function startMain() {
+  const key = S.user.uid + S.profile.rol + (S.profile.firmaId || "");
+  if (mainStarted === key) { viewMain(); return; }
+  stopSubs(); mainStarted = key; S.ready = false; S.items = [];
+  subs.push(onSnapshot(collection(db, "firmalar"), (s) => { S.firms = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); renderSelects(); renderList(); if (sheetOpen("admin")) renderAdmin(); }, () => {}));
+  subs.push(onSnapshot(doc(db, "config", "ayar"), (s) => { S.ayar = s.exists() ? s.data() : {}; }, () => {}));
+  const q = isStaff() ? collection(db, "ncr") : query(collection(db, "ncr"), where("firmaId", "==", S.profile.firmaId || "-"));
+  subs.push(onSnapshot(q, { includeMetadataChanges: true }, (s) => {
+    S.items = s.docs.map((d) => ({ ...d.data(), _id: d.id, _pending: d.metadata.hasPendingWrites }));
+    S.ready = true; renderList();
+    if (sheetOpen("det") && !D.mode) renderDet();
+    if (!s.metadata.fromCache) assignNumbers();
+  }, (e) => { S.ready = true; renderList(); toast(t("readErr") + " (" + e.code + ")"); }));
+  viewMain();
+}
+function watchProfile(u) {
+  profileUnsub?.();
+  profileUnsub = onSnapshot(doc(db, "users", u.uid), { includeMetadataChanges: true }, async (snap) => {
+    if (!snap.exists()) {
+      if (snap.metadata.fromCache) { if (!navigator.onLine) viewNoAccess(false); return; }
+      try {
+        const setup = await getDoc(doc(db, "config", "setup"));
+        if (!setup.exists()) viewSetup(); else viewNoAccess(false);
+      } catch { viewNoAccess(false); }
+      return;
+    }
+    if (snap.metadata.hasPendingWrites === false && S.profile && JSON.stringify(S.profile) === JSON.stringify(snap.data()) && mainStarted) return;
+    S.profile = snap.data();
+    if (S.profile.aktif === false) { stopSubs(); viewNoAccess(true); return; }
+    if (!sheetOpen("form") && !sheetOpen("profile")) startMain();
+    else { const k = S.user.uid + S.profile.rol + (S.profile.firmaId || ""); if (k !== mainStarted) startMain(); }
+  }, () => viewNoAccess(false));
+}
+
+/* ---------- olaylar ---------- */
+const A = {
+  lang: (el) => { setLang(el.dataset.l); rerender(); },
+  mode: (el) => { S.loginMode = el.dataset.m; viewLogin(); },
+  async doLogin(el) {
+    const email = $("#lEmail").value.trim(), pass = $("#lPass").value;
+    if (!email || !pass) return;
+    el.disabled = true;
+    try { await signInWithEmailAndPassword(auth, email, pass); } catch (e) { toast(authErr(e)); el.disabled = false; }
+  },
+  async doCreate(el) {
+    const email = $("#lEmail").value.trim(), pass = $("#lPass").value;
+    S.pendingName = $("#lAd").value.trim();
+    el.disabled = true;
+    try { await createUserWithEmailAndPassword(auth, email, pass); } catch (e) { toast(authErr(e)); el.disabled = false; }
+  },
+  async forgot() {
+    const email = $("#lEmail").value.trim();
+    if (!email) { toast(t("needEmail")); $("#lEmail").focus(); return; }
+    try { await sendPasswordResetEmail(auth, email); toast(t("resetSent")); } catch (e) { toast(authErr(e)); }
+  },
+  async doSetup(el) {
+    el.disabled = true;
+    try {
+      const b = writeBatch(db);
+      b.set(doc(db, "users", S.user.uid), { ad: $("#sAd").value.trim(), gorev: $("#sGorev").value.trim(), email: S.user.email, rol: "admin", firmaId: "", aktif: true, olusturma: new Date().toISOString() });
+      b.set(doc(db, "config", "setup"), { admin: S.user.uid });
+      await b.commit();
+      toast(t("setupDone"));
+    } catch (e) { toast(t("errGeneric") + " (" + (e.code || "") + ")"); el.disabled = false; }
+  },
+  async logout() { closeSheet("sheet2"); closeSheet("sheet"); stopSubs(); usersUnsub?.(); usersUnsub = null; profileUnsub?.(); profileUnsub = null; await signOut(auth); },
+  close: (el) => closeSheet(el.closest(".sheet").id),
+  filt: (el) => { S.filt = S.filt === el.dataset.f ? "" : el.dataset.f; renderList(); },
+  new: () => openForm(null),
+  det: (el) => openDet(el.dataset.id),
+  edit: () => { const i = S.items.find((x) => x._id === curId); if (i) openForm(i); },
+  onem: (el) => { F.onem = el.dataset.o; drawOnem(); },
+  async addPhoto() { if (F.photos.length >= 6) { toast(t("maxPhotos")); return; } F.photos.push(...(await newPhotos()).slice(0, 6 - F.photos.length)); drawFormPhotos(); },
+  rmPhoto: (el) => { const [p] = F.photos.splice(+el.dataset.k, 1); if (p && !p.isNew) F.removed.push(p.id); drawFormPhotos(); },
+  saveForm: () => saveForm(),
+  mode2: (el) => { const n = $("#dText"); if (n) D.note = n.value; D.mode = el.dataset.m; if (!D.mode) D.photos = []; renderDet(); },
+  async addD() { const n = $("#dText"); if (n) D.note = n.value; if (D.photos.length >= 4) { toast(t("maxPhotos")); return; } D.photos.push(...(await newPhotos()).slice(0, 4 - D.photos.length)); renderDet(); },
+  rmD: (el) => { const n = $("#dText"); if (n) D.note = n.value; D.photos.splice(+el.dataset.k, 1); renderDet(); },
+  async sendFix() {
+    const i = S.items.find((x) => x._id === curId); if (!i) return;
+    const note = $("#dText").value.trim();
+    if (!note && !D.photos.length) { toast(t("needFixInfo")); return; }
+    await writeStatus(i, { durum: "kontrol", duzeltmeNot: note, duzeltmeFoto: [...(i.duzeltmeFoto || []), ...D.photos.map((p) => ({ id: p.id, th: p.th }))] }, { k: "fix", n: note }, D.photos, "duzeltme");
+  },
+  async doClose() {
+    const i = S.items.find((x) => x._id === curId); if (!i) return;
+    const note = $("#dText").value.trim();
+    await writeStatus(i, { durum: "kapali", kapanis: new Date().toISOString(), kapanisNot: note, kapanisFoto: [...(i.kapanisFoto || []), ...D.photos.map((p) => ({ id: p.id, th: p.th }))] }, { k: "close", n: note }, D.photos, "kapanis");
+  },
+  async setDur(el) {
+    const i = S.items.find((x) => x._id === curId); if (!i) return;
+    const d = el.dataset.d; if (d === i.durum) return;
+    if (d === "kapali") { D.mode = "close"; renderDet(); return; }
+    const n = ($("#dNote")?.value || "").trim();
+    await writeStatus(i, { durum: d }, { k: "status", d, n }, [], "");
+  },
+  pdf: (el) => doPdf(el.dataset.l, el),
+  async del(el) {
+    if (!el.dataset.sure) { el.dataset.sure = "1"; el.textContent = t("delSure"); return; }
+    const i = S.items.find((x) => x._id === curId); if (!i) return;
+    const b = writeBatch(db);
+    [...(i.fotolar || []), ...(i.duzeltmeFoto || []), ...(i.kapanisFoto || [])].forEach((p) => b.delete(doc(db, "ncr", i._id, "foto", p.id)));
+    b.delete(doc(db, "ncr", i._id));
+    closeSheet("sheet"); await commitSoft(b.commit()); toast(t("deleted"));
+  },
+  excel: () => doExcel(),
+  profile: () => openProfile(),
+  async saveProfile() {
+    const p = updateDoc(doc(db, "users", S.user.uid), { ad: $("#pAd").value.trim(), gorev: $("#pGorev").value.trim() });
+    await commitSoft(p); closeSheet("sheet"); toast(t("saved"));
+  },
+  async resetMine() { try { await sendPasswordResetEmail(auth, S.user.email); toast(t("resetSent")); } catch (e) { toast(authErr(e)); } },
+  admin: () => openAdmin(),
+  atab: (el) => { adminTab = el.dataset.t; renderAdmin(); },
+  userForm: (el) => { if (!S.firms || !firmList().length) toast(t("noFirmsNote")); openUserForm(el.dataset.id); },
+  saveUser: (el) => saveUser(el.dataset.id, el),
+  async resetUser(el) { try { await sendPasswordResetEmail(auth, el.dataset.email); toast(t("resetSent")); } catch (e) { toast(authErr(e)); } },
+  async addFirm() {
+    const ad = $("#newFirm").value.trim(); if (!ad) return;
+    await commitSoft(setDoc(doc(collection(db, "firmalar")), { ad, aktif: true }));
+    $("#newFirm").value = ""; toast(t("saved"));
+  },
+  async saveFirm(el) {
+    const ad = document.querySelector(`input[data-fid="${CSS.escape(el.dataset.id)}"]`).value.trim(); if (!ad) return;
+    await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { ad })); toast(t("saved"));
+  },
+  async toggleFirm(el) { const f = S.firms[el.dataset.id]; await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { aktif: f?.aktif === false })); },
+  async saveAyar() { await commitSoft(setDoc(doc(db, "config", "ayar"), { firma: $("#aFirma").value.trim(), proje: $("#aProje").value.trim() })); toast(t("saved")); },
+};
+app.addEventListener("click", (e) => {
+  const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
+  const f = A[el.dataset.a]; if (f) f(el, e);
+});
+app.addEventListener("input", (e) => {
+  if (e.target.id === "q") { S.q = e.target.value; renderList(); }
+  if (e.target.id === "fCat") { S.cat = e.target.value; renderList(); }
+  if (e.target.id === "fFirm") { S.firm = e.target.value; renderList(); }
+});
+app.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.target.id === "lPass" || e.target.id === "lEmail")) { const b = view.querySelector("[data-a=doLogin],[data-a=doCreate]"); b?.click(); }
+});
+
+function rerender() {
+  if (!configured) return viewConfigMissing();
+  if (!S.user) return viewLogin();
+  if (!S.profile) return viewLoading();
+  if (mainStarted) {
+    viewMain();
+    if (sheetOpen("det")) renderDet();
+    if (sheetOpen("admin")) renderAdmin();
+  }
+}
+
+const setOnline = () => { S.online = navigator.onLine; const b = $("#offline"); if (b) b.hidden = S.online; if (S.online) assignNumbers(); };
+window.addEventListener("online", setOnline); window.addEventListener("offline", setOnline);
+
+onBackButton(() => {
+  if ($("#sheet2").classList.contains("on") || $("#sheet").classList.contains("on")) closeSheet();
+  else exitApp();
+});
+
+/* ---------- başlat ---------- */
+if (!configured) viewConfigMissing();
+else {
+  viewLoading();
+  onAuthStateChanged(auth, (u) => {
+    S.user = u; S.profile = null;
+    if (!u) { stopSubs(); profileUnsub?.(); profileUnsub = null; S.loginMode = "login"; viewLogin(); return; }
+    viewLoading(); watchProfile(u);
+  });
+}

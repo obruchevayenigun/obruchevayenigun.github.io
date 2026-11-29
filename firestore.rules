@@ -1,0 +1,86 @@
+rules_version = '2';
+// Saha Uygunsuzluk — Firestore güvenlik kuralları
+// Roller: admin (her şey), sef (kayıt açar/kapatır), taseron (yalnız kendi firmasının kayıtları)
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function me() { return get(userPath(request.auth.uid)).data; }
+    function active() { return signedIn() && exists(userPath(request.auth.uid)) && me().aktif == true; }
+    function isAdmin() { return active() && me().rol == 'admin'; }
+    function isStaff() { return active() && me().rol in ['admin', 'sef']; }
+    function isTaseron() { return active() && me().rol == 'taseron'; }
+    function setupPath() { return /databases/$(database)/documents/config/setup; }
+
+    // İlk kurulum: config/setup yoksa, ilk giren kişi kendini admin yapar (tek seferlik).
+    match /config/setup {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && !exists(setupPath())
+        && request.resource.data.admin == request.auth.uid
+        && getAfter(userPath(request.auth.uid)).data.rol == 'admin';
+    }
+
+    // Kayıt numarası sayacı (UY-001, UY-002 …)
+    match /config/counter {
+      allow read: if isStaff();
+      allow create, update: if isStaff() && request.resource.data.n is int;
+    }
+
+    // Tutanak başlığı: firma, obje
+    match /config/ayar {
+      allow read: if active();
+      allow write: if isAdmin();
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !exists(setupPath())
+            && existsAfter(setupPath())
+            && request.resource.data.rol == 'admin'
+            && request.resource.data.aktif == true);
+      // Kullanıcı kendi adını ve görevini değiştirebilir; rolünü/firmasını değiştiremez.
+      allow update: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'gorev']));
+      allow delete: if isAdmin();
+    }
+
+    match /firmalar/{id} {
+      allow read: if active();
+      allow write: if isAdmin();
+    }
+
+    match /ncr/{id} {
+      allow read: if isStaff()
+        || (isTaseron() && resource.data.firmaId == me().firmaId);
+      allow create: if isStaff()
+        && request.resource.data.acan == request.auth.uid
+        && request.resource.data.durum == 'acik';
+      // Taşeron yalnızca "düzelttim, kontrole gönder" yapabilir.
+      allow update: if isStaff()
+        || (isTaseron()
+            && resource.data.firmaId == me().firmaId
+            && resource.data.durum == 'acik'
+            && request.resource.data.durum == 'kontrol'
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['durum', 'duzeltmeNot', 'duzeltmeFoto', 'gecmis', 'guncelleme']));
+      allow delete: if isAdmin();
+
+      // Tam boy fotoğraflar (her biri ayrı belge)
+      match /foto/{fid} {
+        allow read: if isStaff()
+          || (isTaseron() && get(/databases/$(database)/documents/ncr/$(id)).data.firmaId == me().firmaId);
+        allow create: if (isStaff() && request.resource.data.d is string && request.resource.data.d.size() < 900000)
+          || (isTaseron()
+              && get(/databases/$(database)/documents/ncr/$(id)).data.firmaId == me().firmaId
+              && request.resource.data.tur == 'duzeltme'
+              && request.resource.data.d is string && request.resource.data.d.size() < 900000);
+        allow delete: if isStaff();
+      }
+    }
+  }
+}

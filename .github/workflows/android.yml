@@ -1,0 +1,79 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Paketleri kur
+        run: npm install
+
+      - name: Firebase ayarı girilmiş mi?
+        run: |
+          if grep -q "BURAYA" src/firebase-config.js; then
+            echo "::error::src/firebase-config.js dosyasına Firebase bilgilerini yapıştırmadın (README 2. adım)."
+            exit 1
+          fi
+
+      - name: Web kodunu derle
+        run: npm run build
+
+      - name: Android projesini oluştur
+        run: npx cap add android
+
+      - name: İzinler ve sürüm numarası
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n</manifest>#' $M
+          G=android/app/build.gradle
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" $G
+          sed -i "s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" $G
+          grep -n "versionCode\|versionName" $G
+
+      - name: Uygulama ikonu (varsa)
+        run: |
+          if [ -f assets/icon-only.png ]; then
+            npm install --no-save @capacitor/assets
+            npx capacitor-assets generate --android --iconBackgroundColor '#1b1d1f' || echo "İkon üretilemedi, varsayılan ikon kullanılacak"
+          fi
+
+      - run: npx cap sync android
+
+      - name: Sabit imza anahtarı (güncellemeler eski sürümün üstüne kurulabilsin diye)
+        run: mkdir -p ~/.android && cp ci/debug.keystore ~/.android/debug.keystore
+
+      - name: APK derle
+        run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk SahaUygunsuzluk.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SahaUygunsuzluk-apk
+          path: SahaUygunsuzluk.apk
+
+      - name: Sürüm sayfasına koy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.0.${{ github.run_number }}" SahaUygunsuzluk.apk \
+            --title "Saha Uygunsuzluk 1.0.${{ github.run_number }}" \
+            --notes "Telefona kurmak için SahaUygunsuzluk.apk dosyasını indir."
