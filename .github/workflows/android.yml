@@ -57,13 +57,16 @@ jobs:
 
       - run: npx cap sync android
 
-      - name: Sabit imza anahtarı (güncellemeler eski sürümün üstüne kurulabilsin diye)
-        run: mkdir -p ~/.android && cp ci/debug.keystore ~/.android/debug.keystore
-
       - name: APK derle
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
 
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk SahaUygunsuzluk.apk
+      - name: Sabit anahtarla imzala (güncellemeler eski sürümün üstüne kurulabilsin diye)
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          echo "build-tools: $BT"
+          $BT/apksigner sign --ks ci/debug.keystore --ks-pass pass:android --key-pass pass:android \
+            --ks-key-alias androiddebugkey --out SahaUygunsuzluk.apk android/app/build/outputs/apk/debug/app-debug.apk
+          $BT/apksigner verify --print-certs SahaUygunsuzluk.apk | grep -i "SHA-256"
 
       - uses: actions/upload-artifact@v4
         with:
