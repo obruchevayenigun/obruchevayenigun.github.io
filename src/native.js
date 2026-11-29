@@ -41,10 +41,27 @@ export async function saveAndShare(filename, base64, mime) {
     try { await Share.share({ title: filename, files: [uri] }); } catch { /* paylaşım kapatıldı */ }
     return;
   }
+  const bin = atob(base64), buf = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+  const file = new File([buf], filename, { type: mime });
+  // iPhone ve Android tarayıcıda: paylaş menüsü (WhatsApp, Telegram, Dosyalar…)
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: filename }); return; } catch (e) { if (e?.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(file);
   const a = document.createElement("a");
-  a.href = `data:${mime};base64,${base64}`; a.download = filename;
+  a.href = url; a.download = filename;
   document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+
+// Web sürümü: internetsiz açılabilmesi için service worker
+export function registerSW() {
+  if (isNative || !("serviceWorker" in navigator) || location.protocol !== "https:") return;
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+// iPhone Safari'de, ana ekrana eklenmemişse ipucu göster
+export const showIosHint = () => !isNative && /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.navigator.standalone;
 
 export function onBackButton(fn) { if (isNative) App.addListener("backButton", fn); }
 export function exitApp() { if (isNative) App.exitApp(); }

@@ -11,7 +11,8 @@ import {
 import * as XLSX from "xlsx";
 import { firebaseConfig } from "./firebase-config.js";
 import { t, getLang, setLang, KATEGORI, ONEM, DURUMLAR, catN, sevN, durN, rolN } from "./i18n.js";
-import { pickPhotos, saveAndShare, onBackButton, exitApp } from "./native.js";
+import { pickPhotos, saveAndShare, onBackButton, exitApp, registerSW, showIosHint } from "./native.js";
+registerSW();
 import { translate, cachedTr, isAutoTr, setAutoTr } from "./translate.js";
 import { makePdf } from "./pdf.js";
 
@@ -156,7 +157,8 @@ function viewSimple(title, body) {
       <h1 class="t3d">${words.map((w) => `<span>${esc(w)}</span>`).join("")}</h1>
       <p class="tagline">${esc(t("tagline"))}</p>
     </div>
-    <div class="card">${title ? `<h2>${esc(title)}</h2>` : ""}${body}</div></div></div>`;
+    <div class="card">${title ? `<h2>${esc(title)}</h2>` : ""}${body}</div>
+    ${showIosHint() ? `<div class="ioshint">${esc(t("iosHint"))}</div>` : ""}</div></div>`;
 }
 function viewConfigMissing() { viewSimple(t("cfgTitle"), `<p>${esc(t("cfgText"))}</p>`); }
 function viewLoading() { viewSimple("", `<p class="muted">${esc(t("loading"))}</p>`); }
