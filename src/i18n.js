@@ -12,7 +12,7 @@ const ROL = { tr: { admin: "Admin", sef: "Şef / mühendis", taseron: "Taşeron"
 
 const I = {
   tr: {
-    appName: "Saha Uygunsuzluk", loading: "Yükleniyor…", offline: "İnternet yok — kayıtlar telefonda tutuluyor, bağlantı gelince gönderilecek.",
+    appName: "Saha Uygunsuzluk", tagline: "Şantiye kalite kontrolü", pdfNote: "Kaydı imzalı tutanak olarak taşerona vermek için: PDF'i oluştur, yazdır ya da WhatsApp/Telegram'dan gönder.", loading: "Yükleniyor…", offline: "İnternet yok — kayıtlar telefonda tutuluyor, bağlantı gelince gönderilecek.",
     cfgTitle: "Firebase ayarı eksik", cfgText: "src/firebase-config.js dosyasına Firebase bilgileri girilmemiş. Kurulum rehberindeki 2. adıma bak.",
     login: "Giriş", email: "E-posta", password: "Şifre", forgot: "Şifremi unuttum", firstSetup: "İlk kurulum (yeni hesap)",
     firstSetupNote: "Sadece uygulamayı ilk kez kuran kişi içindir. Diğer kullanıcıları admin panelinden sen ekleyeceksin.",
@@ -57,7 +57,7 @@ const I = {
     xl: ["No", "Başlık", "Blok", "Kat", "Aks", "Kategori", "Önem", "Durum", "Sorumlu firma", "Termin", "Açılış", "Açan", "Kapanış", "Açıklama", "Düzeltme açıklaması", "Kapanış notu"],
   },
   ru: {
-    appName: "Несоответствия", loading: "Загрузка…", offline: "Нет интернета — записи сохраняются на телефоне и отправятся при появлении связи.",
+    appName: "Несоответствия", tagline: "Контроль качества на объекте", pdfNote: "Чтобы выдать подрядчику акт на подпись: сформируйте PDF, распечатайте или отправьте в WhatsApp/Telegram.", loading: "Загрузка…", offline: "Нет интернета — записи сохраняются на телефоне и отправятся при появлении связи.",
     cfgTitle: "Не настроен Firebase", cfgText: "В файл src/firebase-config.js не внесены данные Firebase. См. шаг 2 инструкции.",
     login: "Вход", email: "E-mail", password: "Пароль", forgot: "Забыли пароль?", firstSetup: "Первичная настройка (новый аккаунт)",
     firstSetupNote: "Только для того, кто впервые устанавливает приложение. Остальных пользователей добавит администратор.",

@@ -116,7 +116,20 @@ const bar = (title, right = "") => `<div class="bar"><button type="button" data-
 
 /* ---------- giriş / kurulum ekranları ---------- */
 function viewSimple(title, body) {
-  view.innerHTML = `<div class="auth"><div class="authtop"><h1>${esc(t("appName"))}</h1>${langToggle()}</div><div class="card">${title ? `<h2>${esc(title)}</h2>` : ""}${body}</div></div>`;
+  const words = t("appName").split(" ");
+  view.innerHTML = `<div class="authbg"><div class="auth"><div class="authtop">${langToggle()}</div>
+    <div class="hero">
+      <svg class="logo" viewBox="0 0 120 120" aria-hidden="true">
+        <defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7fbf6"/></linearGradient></defs>
+        <rect x="10" y="16" width="100" height="100" rx="26" fill="#0b4f4a" opacity=".45"/>
+        <rect x="10" y="8" width="100" height="100" rx="26" fill="url(#lg1)"/>
+        <path d="M60 28 L92 84 H28 Z" fill="#0f9b8e" stroke="#0b6f66" stroke-width="4" stroke-linejoin="round"/>
+        <rect x="56" y="46" width="8" height="22" rx="4" fill="#fff"/><circle cx="60" cy="76" r="4.5" fill="#fff"/>
+      </svg>
+      <h1 class="t3d">${words.map((w) => `<span>${esc(w)}</span>`).join("")}</h1>
+      <p class="tagline">${esc(t("tagline"))}</p>
+    </div>
+    <div class="card">${title ? `<h2>${esc(title)}</h2>` : ""}${body}</div></div></div>`;
 }
 function viewConfigMissing() { viewSimple(t("cfgTitle"), `<p>${esc(t("cfgText"))}</p>`); }
 function viewLoading() { viewSimple("", `<p class="muted">${esc(t("loading"))}</p>`); }
@@ -331,10 +344,10 @@ function renderDet() {
       ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(i.duzeltmeNot)}</dd>` : ""}
       ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(i.kapanisNot)}</dd>` : ""}
     </dl>
+    ${st ? `<div class="pdfbox"><div class="lbl">${esc(t("pdfTitle"))}</div><p class="note">${esc(t("pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
     ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
     ${(i.kapanisFoto || []).length ? `<h3>${esc(t("closePhotos"))}</h3>${imgs(i.kapanisFoto, "k")}` : ""}
     ${action}
-    ${st ? `<div><div class="lbl">${esc(t("pdfTitle"))}</div><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
     <div class="hist">${(i.gecmis || []).map((h) => `<div>${esc(fmtDT(h.t))} — ${esc(histTxt(h))}</div>`).join("")}</div>
     ${isAdmin() ? `<button type="button" class="danger" data-a="del">${esc(t("del"))}</button>` : ""}
   </div>`;

@@ -85,10 +85,28 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}
 .frow.off input{opacity:.55}
 @media(max-width:420px){.frow{grid-template-columns:1fr 1fr}.frow input{grid-column:1/-1}}
-/* giriş */
-.auth{max-width:440px;margin:0 auto;padding:calc(28px + env(safe-area-inset-top)) 16px 40px}
-.authtop{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}
+/* giriş — sade turkuaz kapak, 3 boyutlu başlık */
+.authbg{min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#5eead4 0%,#14b8a6 38%,#0f766e 78%,#0b4f4a 100%)}
+.auth{max-width:440px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 40px}
+.authtop{display:flex;justify-content:flex-end;margin-bottom:6px}
+.authbg .lang{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.45)}
+.authbg .lang button{background:transparent;color:#fff}
+.authbg .lang button[aria-pressed=true]{background:#fff;color:#0f766e}
+.hero{text-align:center;padding:8px 0 22px}
+.logo{width:96px;height:96px;display:block;margin:0 auto 10px;filter:drop-shadow(0 10px 14px rgba(4,47,44,.35))}
+.t3d{font-size:clamp(36px,11vw,50px);line-height:1.02;font-weight:900;letter-spacing:-.01em;color:#fff;margin:0;
+  text-shadow:0 1px 0 #c9f7f0,0 2px 0 #9be8de,0 3px 0 #6fd6c9,0 4px 0 #3fbfb1,0 5px 0 #1fa597,0 6px 0 #138a7e,0 7px 0 #0d7067,
+  0 10px 8px rgba(3,40,37,.45),0 18px 24px rgba(3,40,37,.35)}
+.t3d span{display:block}
+.tagline{margin-top:12px;color:#e6fffb;font-size:15px;font-weight:500;letter-spacing:.02em;text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;display:grid;gap:14px}
+.authbg .card{border:0;border-radius:18px;box-shadow:0 2px 0 rgba(255,255,255,.6) inset,0 18px 40px rgba(3,40,37,.35),0 4px 10px rgba(3,40,37,.2)}
+.authbg .primary{background:linear-gradient(#17b3a4,#0f8a7e);border-color:#0f8a7e;box-shadow:0 3px 0 #0b5f57,0 6px 12px rgba(15,118,110,.35);font-weight:700}
+.authbg .primary:active{transform:translateY(2px);box-shadow:0 1px 0 #0b5f57}
+.authbg .link{color:#0f766e}
+.authbg input:focus-visible{outline-color:#14b8a6}
+.pdfbox{background:var(--card);border:2px solid var(--blue);border-radius:10px;padding:12px;display:grid;gap:8px}
+.pdfbox .lbl{margin:0}
 .links{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px}
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:30;display:none;max-width:92vw;text-align:center}
 /* PDF tutanak şablonu — ekran dışında A4 */
