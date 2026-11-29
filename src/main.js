@@ -340,6 +340,7 @@ function renderDet() {
       <dt>${esc(t("resp"))}</dt><dd>${esc(i.firmaAd || "—")}</dd>
       <dt>${esc(t("termin"))}</dt><dd>${esc(fmt(i.termin))}</dd>
       <dt>${esc(t("acan"))}</dt><dd>${esc(i.acanAd || "—")} · ${esc(fmtDT(i.acilis))}</dd>
+      ${i.teblig?.t ? `<dt>${esc(t("signRecShort"))}</dt><dd>${esc(i.teblig.ad || "—")} · ${esc(fmtDT(i.teblig.t))}</dd>` : ""}
       <dt>${esc(t("desc"))}</dt><dd class="pre">${esc(i.aciklama || "—")}</dd>
       ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(i.duzeltmeNot)}</dd>` : ""}
       ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(i.kapanisNot)}</dd>` : ""}
@@ -364,7 +365,7 @@ function fixBlock(act, label) {
     <div class="pdfrow"><button type="button" data-a="mode2" data-m="">${esc(t("cancel"))}</button><button class="primary" type="button" data-a="${act}">${esc(label)}</button></div></div>`;
 }
 function histTxt(h) {
-  const base = h.k === "open" ? t("hOpen") : h.k === "fix" ? t("hFix") : h.k === "close" ? t("hClose") : h.k === "status" ? t("hStatus") + ": " + durN(h.d) : h.m || "";
+  const base = h.k === "open" ? t("hOpen") : h.k === "fix" ? t("hFix") : h.k === "close" ? t("hClose") : h.k === "status" ? t("hStatus") + ": " + durN(h.d) : h.k === "sign" ? t("hSign") : h.m || "";
   return base + (h.u ? " (" + h.u + ")" : "") + (h.n ? " — " + h.n : "");
 }
 async function writeStatus(i, patch, entry, photos, tur) {
@@ -380,17 +381,103 @@ async function writeStatus(i, patch, entry, photos, tur) {
 }
 
 /* ---------- PDF & Excel ---------- */
-async function doPdf(lg, btn) {
+async function doPdf(lg, btn, sig) {
   const i = S.items.find((x) => x._id === curId); if (!i) return;
+  btn = btn || document.createElement("button");
   const old = btn.textContent; btn.disabled = true; btn.textContent = t("prep");
   try {
     const load = async (arr) => Promise.all((arr || []).map((p) => fullPhoto(i._id, p)));
     const photos = { f: await load((i.fotolar || []).slice(0, 4)), k: await load([...(i.duzeltmeFoto || []), ...(i.kapanisFoto || [])].slice(0, 2)) };
-    const b64 = await makePdf({ i, lg, ayar: S.ayar, profile: S.profile, photos, noStr: noStr(i), yer: yer(i, lg), fmt });
+    const b64 = await makePdf({ i, lg, ayar: S.ayar, profile: S.profile, photos, noStr: noStr(i), yer: yer(i, lg), fmt, sig });
     await saveAndShare(`${lg === "ru" ? "Akt" : "Tutanak"}_${noStr(i)}.pdf`, b64, "application/pdf");
   } catch (e) { console.error(e); toast(t("pdfErr")); }
   btn.disabled = false; btn.textContent = old;
 }
+/* ---------- parmakla imza ---------- */
+function sigPad(canvas) {
+  const g = canvas.getContext("2d"); let drawing = false, empty = true, last = null;
+  const ink = "#0b2a6b";
+  const r = canvas.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
+  g.scale(dpr, dpr); g.lineWidth = 2.6; g.lineCap = "round"; g.lineJoin = "round"; g.strokeStyle = ink; g.fillStyle = ink;
+  const pos = (e) => { const b = canvas.getBoundingClientRect(); return { x: e.clientX - b.left, y: e.clientY - b.top }; };
+  canvas.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); drawing = true; pad.dirty = true; empty = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch {}
+    last = pos(e); g.beginPath(); g.arc(last.x, last.y, 1.3, 0, 7); g.fill();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!drawing) return; e.preventDefault();
+    const p = pos(e), mid = { x: (last.x + p.x) / 2, y: (last.y + p.y) / 2 };
+    g.beginPath(); g.moveTo(last.x, last.y); g.quadraticCurveTo(last.x, last.y, mid.x, mid.y); g.lineTo(p.x, p.y); g.stroke(); last = p;
+  });
+  const end = () => { drawing = false; };
+  canvas.addEventListener("pointerup", end); canvas.addEventListener("pointercancel", end); canvas.addEventListener("pointerleave", end);
+  const pad = {
+    dirty: false,
+    isEmpty: () => empty,
+    clear() { g.clearRect(0, 0, canvas.width, canvas.height); empty = true; pad.dirty = true; },
+    load(src) { const im = new Image(); im.onload = () => { const b = canvas.getBoundingClientRect(); g.drawImage(im, 0, 0, b.width, b.height); empty = false; }; im.src = src; },
+    data() { const c = document.createElement("canvas"); c.width = 600; c.height = Math.round(600 * canvas.height / canvas.width); c.getContext("2d").drawImage(canvas, 0, 0, c.width, c.height); return c.toDataURL("image/png"); },
+  };
+  return pad;
+}
+let SIG = null;
+const sigKey = () => "uy-imza-" + (S.user?.uid || "");
+function openSign(lg) {
+  const i = S.items.find((x) => x._id === curId); if (!i) return;
+  let mine = ""; try { mine = localStorage.getItem(sigKey()) || ""; } catch {}
+  const tb = i.teblig || {};
+  openSheet(`${bar(t("signTitle"))}
+  <div class="form">
+    <p class="note">${esc(t("signHint"))}</p>
+    <div class="sigbox">
+      <div class="lbl">${esc(t("signIss"))}</div>
+      <div class="muted">${esc([S.profile.ad, S.profile.gorev].filter(Boolean).join(", ") || S.user.email)}</div>
+      <canvas class="pad" id="padIss"></canvas>
+      <div class="sigrow"><label class="check"><input type="checkbox" id="remSig" checked> ${esc(t("rememberSig"))}</label><button type="button" data-a="sigClear" data-p="iss">${esc(t("clear"))}</button></div>
+    </div>
+    <div class="sigbox">
+      <div class="lbl">${esc(t("signRec"))}</div>
+      <label>${esc(t("recName"))}<input id="recName" value="${esc(tb.ad || "")}" placeholder="${esc(t("phRecName"))}"></label>
+      <canvas class="pad" id="padRec"></canvas>
+      <div class="sigrow">${tb.t ? `<span class="note">${esc(t("signedAt"))} ${esc(fmtDT(tb.t))}</span>` : "<span></span>"}<button type="button" data-a="sigClear" data-p="rec">${esc(t("clear"))}</button></div>
+    </div>
+    <div class="pdfrow"><button type="button" data-a="pdfGo" data-sign="0">${esc(t("pdfNoSign"))}</button><button class="primary" type="button" data-a="pdfGo" data-sign="1">${esc(t("pdfSign"))}</button></div>
+  </div>`, "sheet2");
+  $("#sheet2").dataset.kind = "sign";
+  SIG = { lg, pads: { iss: sigPad($("#padIss")), rec: sigPad($("#padRec")) } };
+  if (mine) SIG.pads.iss.load(mine);
+  if (tb.imza && tb.imza.startsWith("data:image/")) SIG.pads.rec.load(tb.imza);
+}
+async function pdfGo(withSig) {
+  const i = S.items.find((x) => x._id === curId); if (!i || !SIG) return;
+  const lg = SIG.lg;
+  let sig = null;
+  if (withSig) {
+    const { iss, rec } = SIG.pads;
+    if (iss.isEmpty() && rec.isEmpty()) { toast(t("needSign")); return; }
+    const issImg = iss.isEmpty() ? "" : iss.data();
+    const recName = $("#recName").value.trim();
+    try {
+      if (issImg && $("#remSig").checked) localStorage.setItem(sigKey(), issImg);
+      if (!$("#remSig").checked) localStorage.removeItem(sigKey());
+    } catch {}
+    const tb = i.teblig || {};
+    const recImg = rec.isEmpty() ? "" : rec.dirty ? rec.data() : tb.imza || rec.data();
+    sig = { iss: issImg, rec: recImg, recName, date: rec.dirty || !tb.t ? today() : String(tb.t).slice(0, 10), issDate: today() };
+    if (recImg && (rec.dirty || recName !== (tb.ad || ""))) {
+      const now = new Date().toISOString();
+      commitSoft(updateDoc(doc(db, "ncr", i._id), {
+        teblig: { ad: recName, imza: recImg, t: now, alan: S.profile.ad || "" },
+        gecmis: [...(i.gecmis || []), { t: now, k: "sign", n: recName, u: S.profile.ad || "" }],
+      }));
+    }
+  }
+  closeSheet("sheet2"); SIG = null;
+  await doPdf(lg, document.querySelector(`#sheet [data-a=pdf][data-l=${lg}]`), sig);
+}
+
 async function doExcel() {
   const head = t("xl");
   const rows = S.items.slice().sort((a, b) => (a.no || 1e9) - (b.no || 1e9)).map((i) => [noStr(i), i.baslik, i.blok, i.kat, i.aks, catN(i.kategori), sevN(i.onem), durN(i.durum), i.firmaAd, fmt(i.termin), fmt(i.acilis), i.acanAd, i.kapanis ? fmt(i.kapanis) : "", i.aciklama, i.duzeltmeNot || "", i.kapanisNot || ""]);
@@ -598,7 +685,9 @@ const A = {
     const n = ($("#dNote")?.value || "").trim();
     await writeStatus(i, { durum: d }, { k: "status", d, n }, [], "");
   },
-  pdf: (el) => doPdf(el.dataset.l, el),
+  pdf: (el) => openSign(el.dataset.l),
+  sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
+  pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   async del(el) {
     if (!el.dataset.sure) { el.dataset.sure = "1"; el.textContent = t("delSure"); return; }
     const i = S.items.find((x) => x._id === curId); if (!i) return;

@@ -12,8 +12,9 @@ const L = {
     sv: {}, du: DUR.tr, cat_: (c) => c },
 };
 
-function html({ i, lg, ayar, profile, photos, noStr, yer, fmt }) {
-  const T = L[lg], d = fmt(i.acilis);
+function html({ i, lg, ayar, profile, photos, noStr, yer, fmt, sig }) {
+  const T = L[lg], d = fmt(i.acilis), S = sig || {};
+  const img = (src) => (src && src.startsWith("data:image/") ? `<img src="${esc(src)}" alt="">` : "");
   const ph = (photos.f || []).filter(Boolean), kp = (photos.k || []).filter(Boolean);
   const hd = `<div class="hd"><div><b>${esc(ayar.firma || "")}</b><br>${esc(ayar.proje || "")}</div><div style="text-align:right">${T.no} ${esc(noStr)}<br>${esc(d)}</div></div>`;
   const ft = (n) => `<div class="ft"><span>${esc(noStr)}</span><span>${T.page} ${n}</span></div>`;
@@ -27,8 +28,8 @@ function html({ i, lg, ayar, profile, photos, noStr, yer, fmt }) {
    ${ph.length ? `<div class="cap">${T.photos}: ${ph.length}</div>` : ""}
    ${closed ? `<div><div class="lbl">${T.close}</div><div class="box" style="min-height:50px">${T.cd}: ${esc(fmt(i.kapanis))}${i.kapanisNot ? "\n" + T.note + ": " + esc(i.kapanisNot) : ""}</div></div>` : ""}
    <div style="font-size:12px">${T.oblig}</div>
-   <div class="sig"><div><div class="lbl">${T.iss}</div><div class="ln">${esc([profile.ad, profile.gorev].filter(Boolean).join(", "))}</div><div class="cap">${T.fio}</div><div class="ln"></div><div class="cap">${T.sign}</div><div class="ln"></div><div class="cap">${T.sd}</div></div>
-   <div><div class="lbl">${T.rec}</div><div class="ln"></div><div class="cap">${T.fio}</div><div class="ln"></div><div class="cap">${T.sign}</div><div class="ln"></div><div class="cap">${T.sd}</div></div></div>${ft(1)}</div>`;
+   <div class="sig"><div><div class="lbl">${T.iss}</div><div class="ln">${esc([profile.ad, profile.gorev].filter(Boolean).join(", "))}</div><div class="cap">${T.fio}</div><div class="ln sg">${img(S.iss)}</div><div class="cap">${T.sign}</div><div class="ln">${S.iss ? esc(fmt(S.issDate)) : ""}</div><div class="cap">${T.sd}</div></div>
+   <div><div class="lbl">${T.rec}</div><div class="ln">${esc(S.rec ? S.recName || "" : "")}</div><div class="cap">${T.fio}</div><div class="ln sg">${img(S.rec)}</div><div class="cap">${T.sign}</div><div class="ln">${S.rec ? esc(fmt(S.date)) : ""}</div><div class="cap">${T.sd}</div></div></div>${ft(1)}</div>`;
   if (ph.length || kp.length) {
     const fig = (src, c) => `<figure><img src="${esc(src)}" alt=""><div class="cap">${c}</div></figure>`;
     h += `<div class="pg">${hd}<div class="lbl" style="font-size:15px">${T.photos} ${T.no} ${esc(noStr)}</div>
