@@ -3,6 +3,7 @@ name: Android APK + iPhone web
 on:
   push:
     branches: [main]
+    paths-ignore: ["bildirim/**", ".github/workflows/bildirim.yml"]
   workflow_dispatch: {}
 
 permissions:
@@ -42,11 +43,14 @@ jobs:
       - name: İzinler ve sürüm numarası
         run: |
           M=android/app/src/main/AndroidManifest.xml
-          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n</manifest>#' $M
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n</manifest>#' $M
           G=android/app/build.gradle
           sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" $G
           sed -i "s/versionName \"[^\"]*\"/versionName \"1.0.${{ github.run_number }}\"/" $G
           grep -n "versionCode\|versionName" $G
+
+      - name: Bildirim ayarı (google-services.json)
+        run: cp android-config/google-services.json android/app/google-services.json
 
       - name: Uygulama ikonu (varsa)
         run: |

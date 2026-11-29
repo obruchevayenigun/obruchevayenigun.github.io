@@ -51,10 +51,10 @@ service cloud.firestore {
             && request.resource.data.firmaId is string
             && exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId))
             && request.resource.data.keys().hasOnly(['ad', 'gorev', 'email', 'rol', 'firmaId', 'aktif', 'basvuru', 'olusturma']));
-      // Kullanıcı kendi adını ve görevini değiştirebilir; rolünü/firmasını değiştiremez.
+      // Kullanıcı kendi adını, görevini, dilini ve bildirim cihazlarını değiştirebilir; rolünü/firmasını değiştiremez.
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'gorev']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'gorev', 'fcm', 'dil']));
       allow delete: if isAdmin();
     }
 

@@ -6,7 +6,7 @@ import {
 } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager,
-  doc, collection, query, where, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction,
+  doc, collection, query, where, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction, arrayUnion,
 } from "firebase/firestore";
 import * as XLSX from "xlsx";
 import { firebaseConfig } from "./firebase-config.js";
@@ -14,6 +14,7 @@ import { t, getLang, setLang, KATEGORI, ONEM, DURUMLAR, catN, sevN, durN, rolN }
 import { pickPhotos, saveAndShare, onBackButton, exitApp, registerSW, showIosHint } from "./native.js";
 registerSW();
 import { translate, cachedTr, isAutoTr, setAutoTr } from "./translate.js";
+import { enablePush, pushStatus } from "./push.js";
 import { makePdf } from "./pdf.js";
 
 /* ---------- yardımcılar ---------- */
@@ -208,6 +209,7 @@ function viewMain() {
       ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}<span class="badge" id="pendBadge" hidden></span></button>` : ""}
       ${st ? `<button type="button" data-a="excel">${esc(t("excel"))}</button>` : ""}
     </div>
+    <div class="pushban" id="pushBanner" hidden><span>${esc(t("pushAsk"))}</span><button class="primary" type="button" data-a="pushOn">${esc(t("pushOnBtn"))}</button><button type="button" class="link" data-a="pushHide">${esc(t("later"))}</button></div>
     <div class="stats" id="stats"></div>
     <div class="tools">
       <input id="q" type="search" placeholder="${esc(t("search"))}" value="${esc(S.q)}">
@@ -217,7 +219,7 @@ function viewMain() {
     <div class="list" id="list"></div>
   </div>
   ${st ? `<button class="primary fab" type="button" data-a="new">${esc(t("newBtn"))}</button>` : ""}`;
-  renderSelects(); renderList();
+  renderSelects(); renderList(); drawPushBanner();
 }
 function renderSelects() {
   const fc = $("#fCat"); if (fc) { fc.innerHTML = `<option value="">${esc(t("allCat"))}</option>` + KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join(""); fc.value = S.cat; }
@@ -544,11 +546,13 @@ function openProfile() {
     <label>${esc(t("gorev"))}<input id="pGorev" value="${esc(S.profile.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
     <p class="note">${esc(t("profileNote"))}</p>
     <label class="check"><input type="checkbox" data-a="autoTr" ${isAutoTr() ? "checked" : ""}> ${esc(t("autoTrSetting"))}</label>
+    <div class="sigbox"><div class="lbl">${esc(t("pushTitle"))}</div><p class="note" id="pushInfo">…</p><button type="button" data-a="pushOn">${esc(t("pushOnBtn"))}</button></div>
     <button type="button" data-a="resetMine">${esc(t("changePass"))}</button>
     <button type="button" class="danger" data-a="logout">${esc(t("logout"))}</button>
     <p class="note">v${esc(window.APP_VERSION || "1.0")}</p>
   </div>`);
   $("#sheet").dataset.kind = "profile";
+  pushStatus().then((st) => { const el = $("#pushInfo"); if (el) el.textContent = t("push_" + st); });
 }
 
 /* ---------- admin paneli ---------- */
@@ -654,6 +658,34 @@ function startMain() {
     if (!s.metadata.fromCache) assignNumbers();
   }, (e) => { S.ready = true; renderList(); if (retries >= 3) toast(t("readErr") + " (" + e.code + ")"); retryMain(e); }));
   viewMain();
+  saveDil();
+  setupPush(false);
+}
+
+/* ---------- bildirimler ---------- */
+let pushState = "";
+function saveDil() {
+  if (S.user && S.profile && S.profile.dil !== getLang()) commitSoft(updateDoc(doc(db, "users", S.user.uid), { dil: getLang() }));
+}
+async function setupPush(ask) {
+  if (!S.user || !S.profile) return;
+  pushState = await enablePush(fbApp, {
+    ask: ask || isNativeApp(),
+    onToken: (tok) => {
+      if ((S.profile.fcm || []).includes(tok)) return;
+      commitSoft(updateDoc(doc(db, "users", S.user.uid), { fcm: arrayUnion(tok), dil: getLang() }));
+    },
+    onForeground: (title, body) => toast([title, body].filter(Boolean).join(" — ")),
+  });
+  if (ask && pushState === "granted") toast(t("pushOn"));
+  if (ask && pushState === "denied") toast(t("pushDenied"));
+  drawPushBanner();
+}
+const isNativeApp = () => !!window.Capacitor?.isNativePlatform?.();
+function drawPushBanner() {
+  const el = $("#pushBanner"); if (!el) return;
+  let off = false; try { off = localStorage.getItem("uy-push-gizle") === "1"; } catch {}
+  el.hidden = pushState !== "prompt" || off;
 }
 // Bir dinleme koparsa (ör. yetki henüz sunucuya yansımadıysa) 3 sn sonra baştan bağlan
 let retries = 0, retryTimer = null;
@@ -691,7 +723,9 @@ function watchProfile(u) {
 
 /* ---------- olaylar ---------- */
 const A = {
-  lang: (el) => { setLang(el.dataset.l); rerender(); },
+  lang: (el) => { setLang(el.dataset.l); rerender(); saveDil(); },
+  pushOn: () => setupPush(true).then(() => pushStatus().then((st) => { const el = $("#pushInfo"); if (el) el.textContent = t("push_" + st); })),
+  pushHide: () => { try { localStorage.setItem("uy-push-gizle", "1"); } catch {} drawPushBanner(); },
   mode: (el) => { S.loginMode = el.dataset.m; viewLogin(); },
   async doLogin(el) {
     const email = $("#lEmail").value.trim(), pass = $("#lPass").value;

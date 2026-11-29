@@ -11,3 +11,14 @@ self.addEventListener("fetch", (e) => {
       .catch(() => caches.match(e.request).then((r) => r || caches.match("index.html")))
   );
 });
+
+// Bildirim geldiğinde göster (uygulama kapalıyken de)
+self.addEventListener("push", (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch {}
+  const n = d.notification || {};
+  e.waitUntil(self.registration.showNotification(n.title || "Saha Uygunsuzluk", { body: n.body || "", icon: "icons/icon-192.png", badge: "icons/icon-192.png", tag: (d.data && d.data.ncr) || undefined }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow("./"))));
+});
