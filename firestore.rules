@@ -41,7 +41,16 @@ service cloud.firestore {
             && !exists(setupPath())
             && existsAfter(setupPath())
             && request.resource.data.rol == 'admin'
-            && request.resource.data.aktif == true);
+            && request.resource.data.aktif == true)
+        // Kendi kendine kayıt: yalnız taşeron, pasif, admin onayı bekler; firma listeden seçilmeli
+        || (signedIn() && request.auth.uid == uid
+            && exists(setupPath())
+            && request.resource.data.rol == 'taseron'
+            && request.resource.data.aktif == false
+            && request.resource.data.basvuru == true
+            && request.resource.data.firmaId is string
+            && exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId))
+            && request.resource.data.keys().hasOnly(['ad', 'gorev', 'email', 'rol', 'firmaId', 'aktif', 'basvuru', 'olusturma']));
       // Kullanıcı kendi adını ve görevini değiştirebilir; rolünü/firmasını değiştiremez.
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
@@ -50,7 +59,7 @@ service cloud.firestore {
     }
 
     match /firmalar/{id} {
-      allow read: if active();
+      allow read: if signedIn();   // kayıt olurken firma seçebilmek için
       allow write: if isAdmin();
     }
 

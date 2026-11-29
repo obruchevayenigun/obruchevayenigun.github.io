@@ -6,7 +6,7 @@ import {
 } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager,
-  doc, collection, query, where, onSnapshot, getDoc, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction,
+  doc, collection, query, where, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction,
 } from "firebase/firestore";
 import * as XLSX from "xlsx";
 import { firebaseConfig } from "./firebase-config.js";
@@ -180,6 +180,19 @@ function viewSetup() {
     <button class="primary wide" type="button" data-a="doSetup">${esc(t("setupBtn"))}</button>
     <button type="button" class="link" data-a="logout">${esc(t("logout"))}</button>`);
 }
+async function viewRegister() {
+  viewLoading();
+  let firms = [];
+  try { const q = await getDocs(collection(db, "firmalar")); firms = q.docs.map((d) => ({ id: d.id, ...d.data() })).filter((f) => f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || "")); } catch {}
+  viewSimple(t("regTitle"), `<p>${esc(t("regText"))}</p>
+    <label>${esc(t("adSoyad"))}<input id="rAd" value="${esc(S.pendingName || "")}"></label>
+    <label>${esc(t("gorev"))}<input id="rGorev" placeholder="${esc(t("phGorev"))}"></label>
+    <label>${esc(t("firm"))}<select id="rFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
+    ${firms.length ? "" : `<p class="note">${esc(t("regNoFirms"))}</p>`}
+    <p class="note">${esc(t("regRoleNote"))}</p>
+    <button class="primary wide" type="button" data-a="doRegister">${esc(t("regSend"))}</button>
+    <button type="button" class="link" data-a="logout">${esc(t("logout"))}</button>`);
+}
 function viewNoAccess(inactive) {
   viewSimple(t("noAccessTitle"), `<p>${esc(inactive ? t("inactiveText") : t("noAccessText"))}</p><p class="muted">${esc(S.user?.email || "")}</p>
     <button type="button" class="wide" data-a="logout">${esc(t("logout"))}</button>`);
@@ -192,7 +205,7 @@ function viewMain() {
     <div class="top"><div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.rol === "taseron" ? " · " + esc(S.firms[S.profile.firmaId]?.ad || "") : ""}</div></div>${langToggle()}</div>
     <div class="hbtns">
       <button type="button" data-a="profile">${esc(t("profile"))}</button>
-      ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}</button>` : ""}
+      ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}<span class="badge" id="pendBadge" hidden></span></button>` : ""}
       ${st ? `<button type="button" data-a="excel">${esc(t("excel"))}</button>` : ""}
     </div>
     <div class="stats" id="stats"></div>
@@ -375,7 +388,7 @@ function renderDet() {
       ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(tr(i.duzeltmeNot))}</dd>` : ""}
       ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(tr(i.kapanisNot))}</dd>` : ""}
     </dl>
-    ${st ? `<div class="pdfbox"><div class="lbl">${esc(t("pdfTitle"))}</div><p class="note">${esc(t("pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
+    ${st || tas ? `<div class="pdfbox"><div class="lbl">${esc(t(tas ? "pdfTitleTas" : "pdfTitle"))}</div><p class="note">${esc(t(tas ? "pdfNoteTas" : "pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
     ${isAutoTr() && (trUsed || D.orig) ? `<div class="trnote">${esc(D.orig ? t("origShown") : t("autoTr"))} · <button type="button" class="link" data-a="trToggle">${esc(D.orig ? t("showTr") : t("showOrig"))}</button></div>` : ""}
     ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
     ${(i.kapanisFoto || []).length ? `<h3>${esc(t("closePhotos"))}</h3>${imgs(i.kapanisFoto, "k")}` : ""}
@@ -541,6 +554,7 @@ function openProfile() {
 /* ---------- admin paneli ---------- */
 let adminTab = "users", usersUnsub = null;
 function openAdmin() {
+  if (S.users.some((u) => u.basvuru && u.aktif === false)) adminTab = "users";
   if (!usersUnsub) usersUnsub = onSnapshot(collection(db, "users"), (s) => { S.users = s.docs.map((d) => ({ id: d.id, ...d.data() })); if (sheetOpen("admin") && adminTab === "users") renderAdmin(); }, () => {});
   $("#sheet").dataset.kind = "admin"; renderAdmin(); $("#sheet").classList.add("on"); $("#sheet").scrollTop = 0;
 }
@@ -548,10 +562,10 @@ function renderAdmin() {
   const tabs = ["users", "firms", "settings"].map((k) => `<button type="button" data-a="atab" data-t="${k}" aria-pressed="${adminTab === k}">${esc(t("tab_" + k))}</button>`).join("");
   let body = "";
   if (adminTab === "users") {
-    const us = S.users.slice().sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
+    const us = S.users.slice().sort((a, b) => (b.basvuru && b.aktif === false) - (a.basvuru && a.aktif === false) || (a.ad || "").localeCompare(b.ad || ""));
     body = `<button class="primary wide" type="button" data-a="userForm">${esc(t("addUser"))}</button>
       <div class="rows">${us.map((u) => `<button type="button" class="urow ${u.aktif === false ? "off" : ""}" data-a="userForm" data-id="${esc(u.id)}">
-        <b>${esc(u.ad || "—")}</b><span>${esc(u.email || "")}</span><span class="tag">${esc(rolN(u.rol))}${u.firmaId ? " · " + esc(S.firms[u.firmaId]?.ad || "") : ""}</span>${u.aktif === false ? `<span class="tag off">${esc(t("passive"))}</span>` : ""}</button>`).join("")}</div>`;
+        <b>${esc(u.ad || "—")}</b><span>${esc(u.email || "")}</span><span class="tag">${esc(rolN(u.rol))}${u.firmaId ? " · " + esc(S.firms[u.firmaId]?.ad || "") : ""}</span>${u.basvuru && u.aktif === false ? `<span class="tag wait">${esc(t("waitApprove"))}</span>` : u.aktif === false ? `<span class="tag off">${esc(t("passive"))}</span>` : ""}</button>`).join("")}</div>`;
   } else if (adminTab === "firms") {
     body = `<p class="note">${esc(t("firmsNote"))}</p>
       <div class="addrow"><input id="newFirm" placeholder="${esc(t("phFirm"))}"><button class="primary" type="button" data-a="addFirm">${esc(t("add"))}</button></div>
@@ -579,6 +593,7 @@ function openUserForm(id) {
     <label>${esc(t("rol"))}<select id="uRol">${["sef", "taseron", "admin"].map((r) => `<option value="${r}">${esc(rolN(r))}</option>`).join("")}</select></label>
     <label id="uFirmWrap">${esc(t("firm"))}<select id="uFirma"><option value="">${esc(t("chooseFirm"))}</option>${firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
     <p class="note">${esc(t("rolesNote"))}</p>
+    ${u?.basvuru && u.aktif === false ? `<div class="pendbox">${esc(t("approveNote"))}</div><button class="ok wide" type="button" data-a="approveUser" data-id="${esc(u.id)}">${esc(t("approve2"))}</button>` : ""}
     ${u ? `<label class="check"><input type="checkbox" id="uAktif" ${u.aktif !== false ? "checked" : ""}> ${esc(t("activeUser"))}</label>
            <button type="button" data-a="resetUser" data-email="${esc(u.email)}">${esc(t("sendReset"))}</button>` : ""}
   </div>`, "sheet2");
@@ -587,7 +602,7 @@ function openUserForm(id) {
   const sync = () => ($("#uFirmWrap").style.display = $("#uRol").value === "taseron" ? "" : "none");
   $("#uRol").addEventListener("change", sync); sync();
 }
-async function saveUser(id, btn) {
+async function saveUser(id, btn, el2approve = false) {
   const rol = $("#uRol").value, firmaId = rol === "taseron" ? $("#uFirma").value : "";
   if (rol === "taseron" && !firmaId) { toast(t("needFirm")); return; }
   const data = { ad: $("#uAd").value.trim(), gorev: $("#uGorev").value.trim(), rol, firmaId };
@@ -596,7 +611,9 @@ async function saveUser(id, btn) {
   try {
     if (id) {
       if (id === S.user.uid && (rol !== "admin" || !$("#uAktif").checked)) { toast(t("selfAdmin")); btn.disabled = false; return; }
-      await updateDoc(doc(db, "users", id), { ...data, aktif: $("#uAktif").checked });
+      const ak = el2approve ? true : $("#uAktif").checked;
+      await updateDoc(doc(db, "users", id), { ...data, aktif: ak, ...(ak ? { basvuru: false } : {}) });
+      if (el2approve) toast(t("approved"));
     } else {
       const email = $("#uEmail").value.trim(), pass = $("#uPass").value;
       if (!email || pass.length < 6) { toast(t("errWeak")); btn.disabled = false; return; }
@@ -619,6 +636,15 @@ function startMain() {
   if (mainStarted === key) { viewMain(); return; }
   stopSubs(); mainStarted = key; S.ready = false; S.items = [];
   subs.push(onSnapshot(collection(db, "firmalar"), (s) => { S.firms = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); renderSelects(); renderList(); refreshFormFirms(); if (sheetOpen("admin")) renderAdmin(); }, retryMain));
+  if (isAdmin()) {
+    usersUnsub?.();
+    usersUnsub = onSnapshot(collection(db, "users"), (s) => {
+      S.users = s.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const n = S.users.filter((u) => u.basvuru && u.aktif === false).length, b = $("#pendBadge");
+      if (b) { b.hidden = !n; b.textContent = n; }
+      if (sheetOpen("admin") && adminTab === "users") renderAdmin();
+    }, () => {});
+  }
   subs.push(onSnapshot(doc(db, "config", "ayar"), (s) => { S.ayar = s.exists() ? s.data() : {}; }, retryMain));
   const q = isStaff() ? collection(db, "ncr") : query(collection(db, "ncr"), where("firmaId", "==", S.profile.firmaId || "-"));
   subs.push(onSnapshot(q, { includeMetadataChanges: true }, (s) => {
@@ -644,7 +670,7 @@ function watchProfile(u) {
       if (snap.metadata.fromCache) { if (!navigator.onLine) viewNoAccess(false); return; }
       try {
         const setup = await getDoc(doc(db, "config", "setup"));
-        if (!setup.exists()) viewSetup(); else viewNoAccess(false);
+        if (!setup.exists()) viewSetup(); else viewRegister();
       } catch { viewNoAccess(false); }
       return;
     }
@@ -652,7 +678,12 @@ function watchProfile(u) {
     if (snap.metadata.hasPendingWrites && !mainStarted) return;
     if (S.profile && JSON.stringify(S.profile) === JSON.stringify(snap.data()) && mainStarted) return;
     S.profile = snap.data();
-    if (S.profile.aktif === false) { stopSubs(); viewNoAccess(true); return; }
+    if (S.profile.aktif === false) {
+      stopSubs();
+      if (S.profile.basvuru) viewSimple(t("pendTitle"), `<p>${esc(t("pendText"))}</p><p class="muted">${esc(S.profile.ad || "")} · ${esc(S.user.email || "")}</p><button type="button" class="wide" data-a="logout">${esc(t("logout"))}</button>`);
+      else viewNoAccess(true);
+      return;
+    }
     if (!sheetOpen("form") && !sheetOpen("profile")) startMain();
     else { const k = S.user.uid + S.profile.rol + (S.profile.firmaId || ""); if (k !== mainStarted) startMain(); }
   }, () => viewNoAccess(false));
@@ -720,7 +751,7 @@ const A = {
     const n = ($("#dNote")?.value || "").trim();
     await writeStatus(i, { durum: d }, { k: "status", d, n }, [], "");
   },
-  pdf: (el) => openSign(el.dataset.l),
+  pdf: (el) => (isStaff() ? openSign(el.dataset.l) : doPdf(el.dataset.l, el, null)),
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   async del(el) {
@@ -742,6 +773,17 @@ const A = {
   atab: (el) => { adminTab = el.dataset.t; renderAdmin(); },
   userForm: (el) => { if (!S.firms || !firmList().length) toast(t("noFirmsNote")); openUserForm(el.dataset.id); },
   saveUser: (el) => saveUser(el.dataset.id, el),
+  approveUser: (el) => saveUser(el.dataset.id, el, true),
+  async doRegister(el) {
+    const ad = $("#rAd").value.trim(), firmaId = $("#rFirma").value;
+    if (!ad) { $("#rAd").focus(); toast(t("needName")); return; }
+    if (!firmaId) { toast(t("needFirm")); return; }
+    el.disabled = true;
+    try {
+      await setDoc(doc(db, "users", S.user.uid), { ad, gorev: $("#rGorev").value.trim(), email: S.user.email, rol: "taseron", firmaId, aktif: false, basvuru: true, olusturma: new Date().toISOString() });
+      toast(t("regSent"));
+    } catch (e) { toast(t("errGeneric") + " (" + (e.code || "") + ")"); el.disabled = false; }
+  },
   async resetUser(el) { try { await sendPasswordResetEmail(auth, el.dataset.email); toast(t("resetSent")); } catch (e) { toast(authErr(e)); } },
   async addFirm() {
     const ad = $("#newFirm").value.trim(); if (!ad) return;
