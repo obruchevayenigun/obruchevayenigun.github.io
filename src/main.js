@@ -230,6 +230,16 @@ function openForm(item) {
   $("#fFirma").value = item?.firmaId || "";
   drawOnem(); drawFormPhotos();
 }
+function refreshFormFirms() {
+  for (const id of ["fFirma", "uFirma"]) {
+    const sel = document.getElementById(id); if (!sel) continue;
+    const v = sel.value;
+    sel.innerHTML = `<option value="">${esc(t("chooseFirm"))}</option>` + firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("");
+    sel.value = v;
+  }
+  const note = document.querySelector("#sheet .form > p.note");
+  if (note && firmList().length && note.textContent === t("noFirmsNote")) note.remove();
+}
 function drawOnem() { $("#fOnem").innerHTML = ONEM.map((o) => `<button type="button" data-a="onem" data-o="${esc(o)}" aria-pressed="${o === F.onem}">${esc(sevN(o))}</button>`).join(""); }
 function photoGrid(list, actRemove) {
   return list.map((p, k) => `<figure><img src="${esc(p.th)}" alt=""><button type="button" class="x" data-a="${actRemove}" data-k="${k}" aria-label="✕">✕</button></figure>`).join("");
@@ -473,16 +483,24 @@ function startMain() {
   const key = S.user.uid + S.profile.rol + (S.profile.firmaId || "");
   if (mainStarted === key) { viewMain(); return; }
   stopSubs(); mainStarted = key; S.ready = false; S.items = [];
-  subs.push(onSnapshot(collection(db, "firmalar"), (s) => { S.firms = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); renderSelects(); renderList(); if (sheetOpen("admin")) renderAdmin(); }, () => {}));
-  subs.push(onSnapshot(doc(db, "config", "ayar"), (s) => { S.ayar = s.exists() ? s.data() : {}; }, () => {}));
+  subs.push(onSnapshot(collection(db, "firmalar"), (s) => { S.firms = Object.fromEntries(s.docs.map((d) => [d.id, d.data()])); renderSelects(); renderList(); refreshFormFirms(); if (sheetOpen("admin")) renderAdmin(); }, retryMain));
+  subs.push(onSnapshot(doc(db, "config", "ayar"), (s) => { S.ayar = s.exists() ? s.data() : {}; }, retryMain));
   const q = isStaff() ? collection(db, "ncr") : query(collection(db, "ncr"), where("firmaId", "==", S.profile.firmaId || "-"));
   subs.push(onSnapshot(q, { includeMetadataChanges: true }, (s) => {
     S.items = s.docs.map((d) => ({ ...d.data(), _id: d.id, _pending: d.metadata.hasPendingWrites }));
-    S.ready = true; renderList();
+    S.ready = true; retries = 0; renderList();
     if (sheetOpen("det") && !D.mode) renderDet();
     if (!s.metadata.fromCache) assignNumbers();
-  }, (e) => { S.ready = true; renderList(); toast(t("readErr") + " (" + e.code + ")"); }));
+  }, (e) => { S.ready = true; renderList(); if (retries >= 3) toast(t("readErr") + " (" + e.code + ")"); retryMain(e); }));
   viewMain();
+}
+// Bir dinleme koparsa (ör. yetki henüz sunucuya yansımadıysa) 3 sn sonra baştan bağlan
+let retries = 0, retryTimer = null;
+function retryMain(e) {
+  console.warn("dinleme hatası", e?.code);
+  if (retryTimer || retries >= 5 || !S.user || !S.profile) return;
+  retries++;
+  retryTimer = setTimeout(() => { retryTimer = null; if (S.user && S.profile) { mainStarted = ""; startMain(); } }, 3000);
 }
 function watchProfile(u) {
   profileUnsub?.();
@@ -495,7 +513,9 @@ function watchProfile(u) {
       } catch { viewNoAccess(false); }
       return;
     }
-    if (snap.metadata.hasPendingWrites === false && S.profile && JSON.stringify(S.profile) === JSON.stringify(snap.data()) && mainStarted) return;
+    // Kendi yazdığımız profil henüz sunucuya ulaşmadıysa bekle (yoksa kurallar dinlemeleri reddeder)
+    if (snap.metadata.hasPendingWrites && !mainStarted) return;
+    if (S.profile && JSON.stringify(S.profile) === JSON.stringify(snap.data()) && mainStarted) return;
     S.profile = snap.data();
     if (S.profile.aktif === false) { stopSubs(); viewNoAccess(true); return; }
     if (!sheetOpen("form") && !sheetOpen("profile")) startMain();
