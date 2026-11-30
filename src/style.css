@@ -82,9 +82,9 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .urow span{color:var(--mute);font-size:14px}.urow .tag{color:var(--blue);justify-self:start}.tag.off,.off{color:var(--mute)}
 .urow.off{opacity:.6}
 .addrow{display:flex;gap:8px}.addrow input{flex:1}
-.frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center}
+.frow{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:6px;align-items:center}
 .frow.off input{opacity:.55}
-@media(max-width:420px){.frow{grid-template-columns:1fr 1fr}.frow input{grid-column:1/-1}}
+@media(max-width:520px){.frow{grid-template-columns:1fr 1fr 1fr}.frow input{grid-column:1/-1}.frow button{padding:0 8px;font-size:14px}}
 /* giriş — sade turkuaz kapak, 3 boyutlu başlık */
 .authbg{min-height:100vh;background:radial-gradient(120% 70% at 50% 0%,#5eead4 0%,#14b8a6 38%,#0f766e 78%,#0b4f4a 100%)}
 .auth{max-width:440px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 16px 40px}

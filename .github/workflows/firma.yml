@@ -1,0 +1,29 @@
+name: Firma ekle
+
+on:
+  workflow_dispatch:
+    inputs:
+      firma:
+        description: "Firma adı"
+        required: true
+      bizim:
+        description: "Bizim firma mı? (evet / hayir)"
+        required: true
+        default: "hayir"
+
+jobs:
+  ekle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bildirim
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd bildirim && npm install --no-audit --no-fund --loglevel=error
+      - run: node bildirim/firma.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          FIRMA: ${{ inputs.firma }}
+          BIZIM: ${{ inputs.bizim }}

@@ -42,14 +42,17 @@ service cloud.firestore {
             && existsAfter(setupPath())
             && request.resource.data.rol == 'admin'
             && request.resource.data.aktif == true)
-        // Kendi kendine kayıt: taşeron ya da şef olarak, pasif; admin onaylayana kadar hiçbir şey göremez; firma listeden seçilmeli
+        // Kendi kendine kayıt: pasif, admin onaylayana kadar hiçbir şey göremez. Taşeron firmayı listeden seçer; şef firmasız kaydolur.
         || (signedIn() && request.auth.uid == uid
             && exists(setupPath())
-            && request.resource.data.rol in ['taseron', 'sef']
             && request.resource.data.aktif == false
             && request.resource.data.basvuru == true
-            && request.resource.data.firmaId is string
-            && exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId))
+            && ((request.resource.data.rol == 'taseron'
+                 && request.resource.data.firmaId is string
+                 && exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId)))
+                || (request.resource.data.rol == 'sef' && request.resource.data.firmaId is string
+                    && (request.resource.data.firmaId == ''
+                        || exists(/databases/$(database)/documents/firmalar/$(request.resource.data.firmaId)))))
             && request.resource.data.keys().hasOnly(['ad', 'gorev', 'email', 'rol', 'firmaId', 'aktif', 'basvuru', 'olusturma']));
       // Kullanıcı kendi adını, görevini, dilini ve bildirim cihazlarını değiştirebilir; rolünü/firmasını değiştiremez.
       allow update: if isAdmin()

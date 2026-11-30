@@ -181,6 +181,7 @@ function viewSetup() {
     <button class="primary wide" type="button" data-a="doSetup">${esc(t("setupBtn"))}</button>
     <button type="button" class="link" data-a="logout">${esc(t("logout"))}</button>`);
 }
+let R_OWN = "";
 async function viewRegister() {
   viewLoading();
   let firms = [];
@@ -189,11 +190,16 @@ async function viewRegister() {
     <label>${esc(t("adSoyad"))}<input id="rAd" value="${esc(S.pendingName || "")}"></label>
     <label>${esc(t("gorev"))}<input id="rGorev" placeholder="${esc(t("phGorev"))}"></label>
     <label>${esc(t("regRole"))}<select id="rRol"><option value="taseron">${esc(t("regRoleTas"))}</option><option value="sef">${esc(t("regRoleSef"))}</option></select></label>
-    <label>${esc(t("firm"))}<select id="rFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
+    <label id="rFirmWrap">${esc(t("firm"))}<select id="rFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.filter((f) => !f.bizim).map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
+    <div id="rOwn" class="note" hidden>${esc(t("firm"))}: <b>${esc(firms.filter((f) => f.bizim).map((f) => f.ad).join(", "))}</b></div>
     ${firms.length ? "" : `<p class="note">${esc(t("regNoFirms"))}</p>`}
     <p class="note">${esc(t("regRoleNote"))}</p>
     <button class="primary wide" type="button" data-a="doRegister">${esc(t("regSend"))}</button>
     <button type="button" class="link" data-a="logout">${esc(t("logout"))}</button>`);
+  const own = firms.filter((f) => f.bizim);
+  R_OWN = own.length === 1 ? own[0].id : "";
+  const sync = () => { const sef = $("#rRol").value === "sef"; $("#rFirmWrap").style.display = sef ? "none" : ""; $("#rOwn").hidden = !(sef && own.length); };
+  $("#rRol").addEventListener("change", sync); sync();
 }
 function viewNoAccess(inactive) {
   viewSimple(t("noAccessTitle"), `<p>${esc(inactive ? t("inactiveText") : t("noAccessText"))}</p><p class="muted">${esc(S.user?.email || "")}</p>
@@ -204,7 +210,7 @@ function viewNoAccess(inactive) {
 function viewMain() {
   const st = isStaff();
   view.innerHTML = `${offBanner()}<div class="wrap">
-    <div class="top"><div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.rol === "taseron" ? " · " + esc(S.firms[S.profile.firmaId]?.ad || "") : ""}</div></div>${langToggle()}</div>
+    <div class="top"><div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</div></div>${langToggle()}</div>
     <div class="hbtns">
       <button type="button" data-a="profile">${esc(t("profile"))}</button>
       ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}<span class="badge" id="pendBadge" hidden></span></button>` : ""}
@@ -576,6 +582,7 @@ function renderAdmin() {
       <div class="addrow"><input id="newFirm" placeholder="${esc(t("phFirm"))}"><button class="primary" type="button" data-a="addFirm">${esc(t("add"))}</button></div>
       <div class="rows">${firmList(true).map((f) => `<div class="frow ${f.aktif === false ? "off" : ""}"><input data-fid="${esc(f.id)}" value="${esc(f.ad)}" aria-label="${esc(t("firm"))}">
         <button type="button" data-a="saveFirm" data-id="${esc(f.id)}">${esc(t("save"))}</button>
+        <button type="button" class="${f.bizim ? "ok" : ""}" data-a="ownFirm" data-id="${esc(f.id)}" aria-pressed="${!!f.bizim}">${esc(f.bizim ? t("ownFirmOn") : t("ownFirm"))}</button>
         <button type="button" class="danger" data-a="delFirm" data-id="${esc(f.id)}">${esc(t("del2"))}</button></div>`).join("") || `<div class="empty">${esc(t("noFirms"))}</div>`}</div>`;
   } else {
     body = `<p class="note">${esc(t("settingsNote"))}</p>
@@ -608,7 +615,10 @@ function openUserForm(id) {
   $("#uRol").addEventListener("change", sync); sync();
 }
 async function saveUser(id, btn, el2approve = false) {
-  const rol = $("#uRol").value, firmaId = rol === "taseron" ? $("#uFirma").value : "";
+  const rol = $("#uRol").value;
+  const prev = id ? S.users.find((x) => x.id === id) : null;
+  const ownId = firmList().find((f) => f.bizim)?.id || "";
+  const firmaId = rol === "taseron" ? $("#uFirma").value : rol === "sef" ? (prev?.firmaId && S.firms[prev.firmaId]?.bizim ? prev.firmaId : ownId) : "";
   if (rol === "taseron" && !firmaId) { toast(t("needFirm")); return; }
   const data = { ad: $("#uAd").value.trim(), gorev: $("#uGorev").value.trim(), rol, firmaId };
   if (!navigator.onLine) { toast(t("needOnline")); return; }
@@ -810,12 +820,13 @@ const A = {
   saveUser: (el) => saveUser(el.dataset.id, el),
   approveUser: (el) => saveUser(el.dataset.id, el, true),
   async doRegister(el) {
-    const ad = $("#rAd").value.trim(), firmaId = $("#rFirma").value;
+    const rol = $("#rRol").value === "sef" ? "sef" : "taseron";
+    const ad = $("#rAd").value.trim(), firmaId = rol === "sef" ? R_OWN : $("#rFirma").value;
     if (!ad) { $("#rAd").focus(); toast(t("needName")); return; }
-    if (!firmaId) { toast(t("needFirm")); return; }
+    if (rol === "taseron" && !firmaId) { toast(t("needFirm")); return; }
     el.disabled = true;
     try {
-      await setDoc(doc(db, "users", S.user.uid), { ad, gorev: $("#rGorev").value.trim(), email: S.user.email, rol: $("#rRol").value === "sef" ? "sef" : "taseron", firmaId, aktif: false, basvuru: true, olusturma: new Date().toISOString() });
+      await setDoc(doc(db, "users", S.user.uid), { ad, gorev: $("#rGorev").value.trim(), email: S.user.email, rol, firmaId, aktif: false, basvuru: true, olusturma: new Date().toISOString() });
       toast(t("regSent"));
     } catch (e) { toast(t("errGeneric") + " (" + (e.code || "") + ")"); el.disabled = false; }
   },
@@ -840,6 +851,7 @@ const A = {
     await commitSoft(deleteDoc(doc(db, "firmalar", id))); toast(t("deleted"));
   },
   trToggle: () => { D.orig = !D.orig; renderDet(); },
+  async ownFirm(el) { const f = S.firms[el.dataset.id]; await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { bizim: !f?.bizim })); },
   autoTr: (el) => { setAutoTr(el.checked); renderList(); },
   async toggleFirm(el) { const f = S.firms[el.dataset.id]; await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { aktif: f?.aktif === false })); },
   async saveAyar() { await commitSoft(setDoc(doc(db, "config", "ayar"), { firma: $("#aFirma").value.trim(), proje: $("#aProje").value.trim(), isveren: $("#aIsveren").value.trim() })); toast(t("saved")); },
