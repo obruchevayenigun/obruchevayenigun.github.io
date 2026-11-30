@@ -264,19 +264,20 @@ function renderList() {
 }
 
 /* ---------- kayıt formu (şef/admin) ---------- */
+// [akta yazılan Rusça ad, Türkçe açıklama]
 const NORMLAR = [
-  "Приказ Минтруда № 883н, п. ",
-  "Приказ Минтруда № 782н, п. ",
-  "ППР в РФ (Пост. № 1479), п. ",
-  "СНиП 12-03-2001, п. ",
-  "СНиП 12-04-2002, п. ",
-  "СП 48.13330.2019, п. ",
-  "СП 70.13330.2012, п. ",
-  "СП 63.13330.2018, п. ",
-  "СП 15.13330.2020, п. ",
-  "ГОСТ 12.4.026-2015, п. ",
-  "ППР, лист ",
-  "РД, шифр ",
+  ["Правила по охране труда в строительстве (Приказ Минтруда № 883н), п. ", "883н — İnşaatta iş güvenliği kuralları"],
+  ["Правила по охране труда при работе на высоте (Приказ Минтруда № 782н), п. ", "782н — Yüksekte çalışma güvenliği"],
+  ["Правила противопожарного режима в РФ (Постановление № 1479), п. ", "1479 — Yangın güvenliği kuralları"],
+  ["СНиП 12-03-2001 «Безопасность труда в строительстве. Часть 1», п. ", "СНиП 12-03 — İnşaatta iş güvenliği, 1. kısım"],
+  ["СНиП 12-04-2002 «Безопасность труда в строительстве. Часть 2», п. ", "СНиП 12-04 — İnşaatta iş güvenliği, 2. kısım"],
+  ["СП 48.13330.2019 «Организация строительства», п. ", "СП 48 — Şantiye organizasyonu"],
+  ["СП 70.13330.2012 «Несущие и ограждающие конструкции», п. ", "СП 70 — Taşıyıcı yapı / betonarme imalat kuralları"],
+  ["СП 63.13330.2018 «Бетонные и железобетонные конструкции», п. ", "СП 63 — Betonarme tasarım (paspayı, donatı)"],
+  ["СП 15.13330.2020 «Каменные и армокаменные конструкции», п. ", "СП 15 — Duvar / kladka"],
+  ["ГОСТ 12.4.026-2015 «Знаки безопасности и сигнальная разметка», п. ", "ГОСТ 12.4.026 — Güvenlik işaretleri"],
+  ["Проект производства работ (ППР), лист ", "ППР — İş yapım projesi"],
+  ["Рабочая документация, шифр ", "РД — Uygulama projesi"],
 ];
 
 let F = null; // açık form durumu
@@ -296,8 +297,8 @@ function openForm(item) {
     <label>${esc(t("cat"))}<select id="fKategori">${KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join("")}</select></label>
     <div><div class="lbl">${esc(t("sev"))}</div><div class="seg" id="fOnem"></div></div>
     <label>${esc(t("desc"))}<textarea id="fAciklama" placeholder="${esc(t("phDesc"))}">${esc(item?.aciklama || "")}</textarea></label>
-    <label>${esc(t("norm"))}<textarea id="fNorm" rows="2" placeholder="${esc(t("phNorm"))}">${esc(item?.normatif || "")}</textarea></label>
-    <div class="normpick"><select id="fNormSec" aria-label="${esc(t("normPick"))}"><option value="">${esc(t("normPick"))}</option>${NORMLAR.map((n) => `<option>${esc(n)}</option>`).join("")}</select></div>
+    <label>${esc(t("norm"))}<textarea id="fNorm" rows="3" placeholder="${esc(t("phNorm"))}">${esc(item?.normatif || "")}</textarea></label>
+    <div class="normpick"><select id="fNormSec" aria-label="${esc(t("normPick"))}"><option value="">${esc(t("normPick"))}</option>${NORMLAR.map(([ru, tr], k) => `<option value="${k}">${esc(getLang() === "ru" ? ru.replace(/, (п\.|лист|шифр) $/, "") : tr)}</option>`).join("")}</select></div>
     <label>${esc(t("onlem"))}<textarea id="fOnlem" rows="2" placeholder="${esc(t("phOnlem"))}">${esc(item?.onlem || "")}</textarea></label>
     <div class="row">
       <label>${esc(t("resp"))}<select id="fFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
@@ -882,7 +883,9 @@ app.addEventListener("click", (e) => {
 });
 app.addEventListener("change", (e) => {
   if (e.target.id === "fNormSec" && e.target.value) {
-    const ta = $("#fNorm"); ta.value = (ta.value.trim() ? ta.value.trim() + "; " : "") + e.target.value; e.target.value = "";
+    const ta = $("#fNorm"), ru = NORMLAR[+e.target.value]?.[0] || "";
+    const lines = ta.value.split("\n").map((x) => x.trim()).filter(Boolean).map((x) => x.replace(/^\d+\.\s*/, ""));
+    lines.push(ru); ta.value = lines.map((x, k) => `${k + 1}. ${x}`).join("\n"); e.target.value = "";
     ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
   }
 });
