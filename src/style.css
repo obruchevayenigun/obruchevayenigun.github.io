@@ -111,18 +111,18 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;z-index:30;display:none;max-width:92vw;text-align:center}
 /* PDF tutanak şablonu — ekran dışında A4 */
 #akt{position:fixed;left:-12000px;top:0}
-.pg{width:794px;height:1123px;background:#fff;color:#111;font:13.5px/1.45 Roboto,Arial,sans-serif;padding:54px 60px;display:flex;flex-direction:column;gap:14px;color-scheme:light}
+.pg{width:794px;height:1123px;background:#fff;color:#111;font:13.5px/1.4 Roboto,Arial,sans-serif;padding:40px 56px 34px;display:flex;flex-direction:column;gap:10px;color-scheme:light;overflow:hidden}
 .pg .hd{display:flex;justify-content:space-between;gap:20px;border-bottom:2px solid #111;padding-bottom:10px;font-size:12.5px}
 .pg h1{font-size:19px;line-height:1.25;text-align:center;margin:6px 0 0}
 .pg .no{text-align:center;font-size:15px;font-weight:700}
 .pg table{border-collapse:collapse;width:100%}
-.pg td{border:1px solid #444;padding:6px 8px;vertical-align:top}
+.pg td{border:1px solid #444;padding:5px 8px;vertical-align:top}
 .pg td:first-child{width:36%;background:#f1f1f1;font-weight:700}
-.pg .box{border:1px solid #444;padding:8px 10px;min-height:90px;white-space:pre-wrap;overflow-wrap:anywhere}
+.pg .box{border:1px solid #444;padding:7px 10px;min-height:64px;white-space:pre-wrap;overflow-wrap:anywhere}
 .pg .lbl{font-weight:700;margin-bottom:4px;font-size:13.5px}
 .pg .sig{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:auto}
 .pg .ln{border-bottom:1px solid #111;height:26px;margin-bottom:2px;padding-top:4px}
-.pg .ln.sg{height:74px;position:relative}.pg .ln.sg img{position:absolute;left:4px;bottom:1px;height:84px;max-width:95%;object-fit:contain;object-position:left bottom}
+.pg .ln.sg{height:64px;position:relative}.pg .ln.sg img{position:absolute;left:4px;bottom:1px;height:84px;max-width:95%;object-fit:contain;object-position:left bottom}
 .pg .cap{font-size:11px;color:#555}
 .pg .ph{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pg .ph figure{margin:0}.pg .ph img{width:100%;height:300px;object-fit:cover;border:1px solid #444;display:block}
@@ -137,3 +137,5 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .badge{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-left:8px;padding:0 6px;border-radius:11px;background:var(--red);color:#fff;font-size:13px}.badge[hidden]{display:none}
 .tag.wait{color:var(--amber)}
 .pushban{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;background:var(--card);border:1px solid var(--blue);border-radius:10px;padding:10px 12px;font-size:14px}.pushban span{flex:1 1 200px}.pushban[hidden]{display:none}
+.normpick select{font-size:15px;color:var(--blue)}
+.pg .box.sm{min-height:46px}.pg .wl{display:block;border-bottom:1px dotted #999;height:22px}

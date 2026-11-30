@@ -264,6 +264,21 @@ function renderList() {
 }
 
 /* ---------- kayıt formu (şef/admin) ---------- */
+const NORMLAR = [
+  "Правила по охране труда при строительстве, реконструкции и ремонте (Приказ Минтруда России № 883н), п. ",
+  "Правила по охране труда при работе на высоте (Приказ Минтруда России № 782н), п. ",
+  "Правила противопожарного режима в РФ (Постановление Правительства РФ № 1479), п. ",
+  "СНиП 12-03-2001 «Безопасность труда в строительстве. Часть 1», п. ",
+  "СНиП 12-04-2002 «Безопасность труда в строительстве. Часть 2», п. ",
+  "СП 48.13330.2019 «Организация строительства», п. ",
+  "СП 70.13330.2012 «Несущие и ограждающие конструкции», п. ",
+  "СП 63.13330.2018 «Бетонные и железобетонные конструкции», п. ",
+  "СП 15.13330.2020 «Каменные и армокаменные конструкции», п. ",
+  "ГОСТ 12.4.026-2015 «Цвета сигнальные, знаки безопасности», п. ",
+  "Проект производства работ (ППР), лист ",
+  "Рабочая документация, шифр ",
+];
+
 let F = null; // açık form durumu
 function openForm(item) {
   F = { id: item?._id || null, photos: (item?.fotolar || []).map((p) => ({ ...p })), removed: [], onem: item?.onem || "Orta" };
@@ -281,6 +296,9 @@ function openForm(item) {
     <label>${esc(t("cat"))}<select id="fKategori">${KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join("")}</select></label>
     <div><div class="lbl">${esc(t("sev"))}</div><div class="seg" id="fOnem"></div></div>
     <label>${esc(t("desc"))}<textarea id="fAciklama" placeholder="${esc(t("phDesc"))}">${esc(item?.aciklama || "")}</textarea></label>
+    <label>${esc(t("norm"))}<textarea id="fNorm" rows="2" placeholder="${esc(t("phNorm"))}">${esc(item?.normatif || "")}</textarea></label>
+    <div class="normpick"><select id="fNormSec" aria-label="${esc(t("normPick"))}"><option value="">${esc(t("normPick"))}</option>${NORMLAR.map((n) => `<option>${esc(n)}</option>`).join("")}</select></div>
+    <label>${esc(t("onlem"))}<textarea id="fOnlem" rows="2" placeholder="${esc(t("phOnlem"))}">${esc(item?.onlem || "")}</textarea></label>
     <div class="row">
       <label>${esc(t("resp"))}<select id="fFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
       <label>${esc(t("termin"))}<input id="fTermin" type="date" value="${esc(item?.termin || d.toISOString().slice(0, 10))}"></label>
@@ -318,7 +336,7 @@ async function saveForm() {
   const now = new Date().toISOString();
   const body = {
     baslik, blok: $("#fBlok").value.trim(), kat: $("#fKat").value.trim(), aks: $("#fAks").value.trim(),
-    kategori: $("#fKategori").value, onem: F.onem, aciklama: $("#fAciklama").value.trim(),
+    kategori: $("#fKategori").value, onem: F.onem, aciklama: $("#fAciklama").value.trim(), normatif: $("#fNorm").value.trim(), onlem: $("#fOnlem").value.trim(),
     firmaId, firmaAd: S.firms[firmaId]?.ad || "", termin: $("#fTermin").value,
     fotolar: F.photos.map((p) => ({ id: p.id, th: p.th })), guncelleme: now,
   };
@@ -394,6 +412,8 @@ function renderDet() {
       <dt>${esc(t("acan"))}</dt><dd>${esc(i.acanAd || "—")} · ${esc(fmtDT(i.acilis))}</dd>
       ${i.teblig?.t ? `<dt>${esc(t("signRecShort"))}</dt><dd>${esc(i.teblig.ad || "—")} · ${esc(fmtDT(i.teblig.t))}</dd>` : ""}
       <dt>${esc(t("desc"))}</dt><dd class="pre">${esc(tr(i.aciklama) || "—")}</dd>
+      ${i.normatif ? `<dt>${esc(t("norm"))}</dt><dd class="pre">${esc(i.normatif)}</dd>` : ""}
+      ${i.onlem ? `<dt>${esc(t("onlem"))}</dt><dd class="pre">${esc(tr(i.onlem))}</dd>` : ""}
       ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(tr(i.duzeltmeNot))}</dd>` : ""}
       ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(tr(i.kapanisNot))}</dd>` : ""}
     </dl>
@@ -441,7 +461,7 @@ async function doPdf(lg, btn, sig) {
   try {
     const load = async (arr) => Promise.all((arr || []).map((p) => fullPhoto(i._id, p)));
     const photos = { f: await load((i.fotolar || []).slice(0, 4)), k: await load([...(i.duzeltmeFoto || []), ...(i.kapanisFoto || [])].slice(0, 2)) };
-    const iT = { ...i, baslik: await trNow(i.baslik, lg), aciklama: await trNow(i.aciklama, lg), kapanisNot: await trNow(i.kapanisNot, lg) };
+    const iT = { ...i, baslik: await trNow(i.baslik, lg), aciklama: await trNow(i.aciklama, lg), onlem: await trNow(i.onlem, lg), kapanisNot: await trNow(i.kapanisNot, lg) };
     const b64 = await makePdf({ i: iT, lg, ayar: S.ayar, profile: S.profile, photos, noStr: noStr(i), yer: yer(i, lg), fmt, sig });
     await saveAndShare(`${lg === "ru" ? "Akt" : "Tutanak"}_${noStr(i)}.pdf`, b64, "application/pdf");
   } catch (e) { console.error(e); toast(t("pdfErr")); }
@@ -535,9 +555,9 @@ async function pdfGo(withSig) {
 
 async function doExcel() {
   const head = t("xl");
-  const rows = S.items.slice().sort((a, b) => (a.no || 1e9) - (b.no || 1e9)).map((i) => [noStr(i), i.baslik, i.blok, i.kat, i.aks, catN(i.kategori), sevN(i.onem), durN(i.durum), i.firmaAd, fmt(i.termin), fmt(i.acilis), i.acanAd, i.kapanis ? fmt(i.kapanis) : "", i.aciklama, i.duzeltmeNot || "", i.kapanisNot || ""]);
+  const rows = S.items.slice().sort((a, b) => (a.no || 1e9) - (b.no || 1e9)).map((i) => [noStr(i), i.baslik, i.blok, i.kat, i.aks, catN(i.kategori), sevN(i.onem), durN(i.durum), i.firmaAd, fmt(i.termin), fmt(i.acilis), i.acanAd, i.kapanis ? fmt(i.kapanis) : "", i.aciklama, i.normatif || "", i.onlem || "", i.duzeltmeNot || "", i.kapanisNot || ""]);
   const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
-  ws["!cols"] = head.map((_, k) => ({ wch: [10, 34, 12, 6, 10, 22, 11, 16, 24, 11, 11, 18, 11, 50, 40, 40][k] || 14 }));
+  ws["!cols"] = head.map((_, k) => ({ wch: [10, 34, 12, 6, 10, 22, 11, 16, 24, 11, 11, 18, 11, 50, 50, 40, 40, 40][k] || 14 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, getLang() === "ru" ? "Несоответствия" : "Uygunsuzluklar");
   try { await saveAndShare(`${getLang() === "ru" ? "Nesootvetstviya" : "Uygunsuzluklar"}_${today()}.xlsx`, XLSX.write(wb, { type: "base64", bookType: "xlsx" }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); }
   catch (e) { toast(t("errGeneric")); }
@@ -859,6 +879,12 @@ const A = {
 app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
   const f = A[el.dataset.a]; if (f) f(el, e);
+});
+app.addEventListener("change", (e) => {
+  if (e.target.id === "fNormSec" && e.target.value) {
+    const ta = $("#fNorm"); ta.value = (ta.value.trim() ? ta.value.trim() + "\n" : "") + e.target.value; e.target.value = "";
+    ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  }
 });
 app.addEventListener("input", (e) => {
   if (e.target.id === "q") { S.q = e.target.value; renderList(); }
