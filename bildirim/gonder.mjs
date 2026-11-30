@@ -24,7 +24,7 @@ const T = {
     close: (n) => [`Kapatıldı ${n.noS}`, n.baslik],
     reject: (n, x) => [`Reddedildi, tekrar açık ${n.noS}`, x || n.baslik],
     late: (n) => [`Termin geçti ${n.noS}`, `${n.baslik} · Termin ${fmt(n.termin)}`],
-    reg: (u) => ["Yeni kayıt başvurusu", `${u.ad || u.email} · ${u.firmaAd || ""} — onay bekliyor`],
+    reg: (u) => ["Yeni kayıt başvurusu", `${u.ad || u.email} · ${u.firmaAd || ""} · ${u.rol === "sef" ? "şef/mühendis" : "taşeron"} — onay bekliyor`],
   },
   ru: {
     new: (n) => [`Новое несоответствие ${n.noS}`, `${n.baslik}${n.termin ? " · Срок " + fmt(n.termin) : ""}`],
@@ -32,7 +32,7 @@ const T = {
     close: (n) => [`Закрыто ${n.noS}`, n.baslik],
     reject: (n, x) => [`Отклонено, снова открыто ${n.noS}`, x || n.baslik],
     late: (n) => [`Срок истёк ${n.noS}`, `${n.baslik} · Срок ${fmt(n.termin)}`],
-    reg: (u) => ["Новая заявка на регистрацию", `${u.ad || u.email} · ${u.firmaAd || ""} — ждёт одобрения`],
+    reg: (u) => ["Новая заявка на регистрацию", `${u.ad || u.email} · ${u.firmaAd || ""} · ${u.rol === "sef" ? "ИТР" : "подрядчик"} — ждёт одобрения`],
   },
 };
 function fmt(d) { return d ? String(d).slice(0, 10).split("-").reverse().join(".") : ""; }

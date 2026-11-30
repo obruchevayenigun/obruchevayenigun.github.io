@@ -42,10 +42,10 @@ service cloud.firestore {
             && existsAfter(setupPath())
             && request.resource.data.rol == 'admin'
             && request.resource.data.aktif == true)
-        // Kendi kendine kayıt: yalnız taşeron, pasif, admin onayı bekler; firma listeden seçilmeli
+        // Kendi kendine kayıt: taşeron ya da şef olarak, pasif; admin onaylayana kadar hiçbir şey göremez; firma listeden seçilmeli
         || (signedIn() && request.auth.uid == uid
             && exists(setupPath())
-            && request.resource.data.rol == 'taseron'
+            && request.resource.data.rol in ['taseron', 'sef']
             && request.resource.data.aktif == false
             && request.resource.data.basvuru == true
             && request.resource.data.firmaId is string

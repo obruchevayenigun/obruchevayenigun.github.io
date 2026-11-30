@@ -1,0 +1,21 @@
+name: Güvenlik kuralları
+
+on:
+  push:
+    branches: [main]
+    paths: ["firestore.rules"]
+  workflow_dispatch: {}
+
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd bildirim && npm install --no-audit --no-fund --loglevel=error
+      - name: Kuralları yayınla
+        run: node bildirim/kurallar.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}

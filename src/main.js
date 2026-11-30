@@ -188,6 +188,7 @@ async function viewRegister() {
   viewSimple(t("regTitle"), `<p>${esc(t("regText"))}</p>
     <label>${esc(t("adSoyad"))}<input id="rAd" value="${esc(S.pendingName || "")}"></label>
     <label>${esc(t("gorev"))}<input id="rGorev" placeholder="${esc(t("phGorev"))}"></label>
+    <label>${esc(t("regRole"))}<select id="rRol"><option value="taseron">${esc(t("regRoleTas"))}</option><option value="sef">${esc(t("regRoleSef"))}</option></select></label>
     <label>${esc(t("firm"))}<select id="rFirma"><option value="">${esc(t("chooseFirm"))}</option>${firms.map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
     ${firms.length ? "" : `<p class="note">${esc(t("regNoFirms"))}</p>`}
     <p class="note">${esc(t("regRoleNote"))}</p>
@@ -814,7 +815,7 @@ const A = {
     if (!firmaId) { toast(t("needFirm")); return; }
     el.disabled = true;
     try {
-      await setDoc(doc(db, "users", S.user.uid), { ad, gorev: $("#rGorev").value.trim(), email: S.user.email, rol: "taseron", firmaId, aktif: false, basvuru: true, olusturma: new Date().toISOString() });
+      await setDoc(doc(db, "users", S.user.uid), { ad, gorev: $("#rGorev").value.trim(), email: S.user.email, rol: $("#rRol").value === "sef" ? "sef" : "taseron", firmaId, aktif: false, basvuru: true, olusturma: new Date().toISOString() });
       toast(t("regSent"));
     } catch (e) { toast(t("errGeneric") + " (" + (e.code || "") + ")"); el.disabled = false; }
   },
