@@ -1,4 +1,8 @@
-# Saha Uygunsuzluk — Android uygulaması
+# Saha Uygunsuzluk — Обручева 30
+
+- **iPhone / bilgisayar:** https://obruchevayenigun.github.io (Safari → Paylaş → Ana Ekrana Ekle)
+- **Android APK:** https://github.com/obruchevayenigun/obruchevayenigun.github.io/releases/latest
+
 
 Sahada uygunsuzluk açma, taşerona Rusça/Türkçe PDF tutanak verme, taşeronun düzeltme fotoğrafı göndermesi ve şefin onaylayıp kapatması.
 

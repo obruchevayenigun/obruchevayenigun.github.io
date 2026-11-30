@@ -10,7 +10,7 @@ admin.initializeApp({ credential: admin.credential.cert(JSON.parse(raw)) });
 const db = admin.firestore();
 const fcm = admin.messaging();
 const FV = admin.firestore.FieldValue;
-const LINK = "https://ufukcekici052-max.github.io/saha-uygunsuzluk/";
+const LINK = "https://obruchevayenigun.github.io/";
 const ICON = LINK + "icons/icon-192.png";
 
 const now = new Date();
