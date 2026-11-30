@@ -6,6 +6,7 @@ mkdirSync("www", { recursive: true });
 copyFileSync("src/index.html", "www/index.html");
 copyFileSync("src/style.css", "www/style.css");
 copyFileSync("src/manifest.webmanifest", "www/manifest.webmanifest");
+copyFileSync("src/kitapcik.pdf", "www/kitapcik.pdf");
 mkdirSync("www/icons", { recursive: true });
 for (const f of readdirSync("src/icons")) copyFileSync("src/icons/" + f, "www/icons/" + f);
 mkdirSync("www/img", { recursive: true });
