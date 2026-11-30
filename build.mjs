@@ -8,6 +8,8 @@ copyFileSync("src/style.css", "www/style.css");
 copyFileSync("src/manifest.webmanifest", "www/manifest.webmanifest");
 mkdirSync("www/icons", { recursive: true });
 for (const f of readdirSync("src/icons")) copyFileSync("src/icons/" + f, "www/icons/" + f);
+mkdirSync("www/img", { recursive: true });
+for (const f of readdirSync("src/img")) copyFileSync("src/img/" + f, "www/img/" + f);
 // Service worker: her derlemede yeni sürüm adı, böylece telefonlar güncellemeyi alır
 writeFileSync("www/sw.js", readFileSync("src/sw.js", "utf8").replace("__VER__", process.env.GITHUB_RUN_NUMBER || String(Date.now())));
 

@@ -148,13 +148,7 @@ function viewSimple(title, body) {
   const words = t("appName").split(" ");
   view.innerHTML = `<div class="authbg"><div class="auth"><div class="authtop">${langToggle()}</div>
     <div class="hero">
-      <svg class="logo" viewBox="0 0 120 120" aria-hidden="true">
-        <defs><linearGradient id="lg1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d7fbf6"/></linearGradient></defs>
-        <rect x="10" y="16" width="100" height="100" rx="26" fill="#0b4f4a" opacity=".45"/>
-        <rect x="10" y="8" width="100" height="100" rx="26" fill="url(#lg1)"/>
-        <path d="M60 28 L92 84 H28 Z" fill="#0f9b8e" stroke="#0b6f66" stroke-width="4" stroke-linejoin="round"/>
-        <rect x="56" y="46" width="8" height="22" rx="4" fill="#fff"/><circle cx="60" cy="76" r="4.5" fill="#fff"/>
-      </svg>
+      <img class="logo" src="img/logo-beyaz.png" alt="Обручева 30">
       <h1 class="t3d">${words.map((w) => `<span>${esc(w)}</span>`).join("")}</h1>
       <p class="tagline">${esc(t("tagline"))}</p>
     </div>
@@ -210,7 +204,10 @@ function viewNoAccess(inactive) {
 function viewMain() {
   const st = isStaff();
   view.innerHTML = `${offBanner()}<div class="wrap">
-    <div class="top"><div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</div></div>${langToggle()}</div>
+    <div class="phero">
+      <div class="phtop"><img class="phlogo" src="img/logo-beyaz.png" alt="Обручева 30">${langToggle()}</div>
+      <div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</div></div>
+    </div>
     <div class="hbtns">
       <button type="button" data-a="profile">${esc(t("profile"))}</button>
       ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}<span class="badge" id="pendBadge" hidden></span></button>` : ""}

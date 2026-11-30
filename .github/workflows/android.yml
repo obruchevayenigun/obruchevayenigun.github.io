@@ -56,7 +56,7 @@ jobs:
         run: |
           if [ -f assets/icon-only.png ]; then
             npm install --no-save @capacitor/assets
-            npx capacitor-assets generate --android --iconBackgroundColor '#1b1d1f' || echo "İkon üretilemedi, varsayılan ikon kullanılacak"
+            npx capacitor-assets generate --android --iconBackgroundColor '#0d1421' || echo "İkon üretilemedi, varsayılan ikon kullanılacak"
           fi
 
       - run: npx cap sync android
