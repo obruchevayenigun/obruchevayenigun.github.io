@@ -52,12 +52,12 @@ jobs:
       - name: Bildirim ayarı (google-services.json)
         run: cp android-config/google-services.json android/app/google-services.json
 
-      - name: Uygulama ikonu (varsa)
+      - name: Uygulama ikonu (Обручева 30, uyarlanabilir ikon dahil)
         run: |
-          if [ -f assets/icon-only.png ]; then
-            npm install --no-save @capacitor/assets
-            npx capacitor-assets generate --android --iconBackgroundColor '#0d1421' || echo "İkon üretilemedi, varsayılan ikon kullanılacak"
-          fi
+          RES=android/app/src/main/res
+          rm -f $RES/drawable-v24/ic_launcher_foreground.xml $RES/drawable-anydpi-v24/ic_launcher_foreground.xml $RES/drawable/ic_launcher_background.xml
+          cp -r android-res/* $RES/
+          ls $RES/mipmap-anydpi-v26 $RES/mipmap-xxxhdpi
 
       - run: npx cap sync android
 
