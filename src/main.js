@@ -242,6 +242,9 @@ const BOLGELER = [
   { k: "k1s26", ad: "К1 С2–6 · кровли / изоляция", sor: "Ferdi Kurt" },
   { k: "park", ad: "Паркинг", sor: "Kadir Kudu" },
   { k: "k2", ad: "К2 С1–5", sor: "Polat" },
+  { k: "ppr", ad: "ППР", sor: "Vitaliy" },
+  { k: "pto", ad: "ПТО", sor: "" },
+  { k: "genel", ad: "Genel / Общее", sor: "" },
 ];
 function zoneOf(i) {
   if (i.bolge) return i.bolge;
@@ -257,7 +260,7 @@ function zoneOf(i) {
   if (m2) return m2[1] === "2" ? "k2" : m2[2] === "1" ? "k1s1" : "k1s26";
   return "";
 }
-const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? `${z.ad} — ${z.sor}` : t("zoneNone"); };
+const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? [z.ad, z.sor].filter(Boolean).join(" — ") : t("zoneNone"); };
 function renderOzet(pool) {
   const el = $("#ozet"); if (!el) return;
   const own = firmList(true).find((f) => f.bizim)?.id || "";
@@ -348,7 +351,7 @@ function openForm(item) {
       <label>${esc(t("kat"))}<input id="fKat" list="dlKat" placeholder="${esc(t("phKat"))}" value="${esc(item?.kat || "")}"></label>
       <label>${esc(t("aks"))}<input id="fAks" placeholder="${esc(t("phAks"))}" value="${esc(item?.aks || "")}"></label>
     </div>
-    <label>${esc(t("ozZone"))}<select id="fBolge"><option value="">${esc(t("zoneAuto"))}</option>${BOLGELER.map((z) => `<option value="${z.k}">${esc(z.ad + " — " + z.sor)}</option>`).join("")}</select></label>
+    <label>${esc(t("ozZone"))}<select id="fBolge"><option value="">${esc(t("zoneAuto"))}</option>${BOLGELER.map((z) => `<option value="${z.k}">${esc(zoneName(z.k))}</option>`).join("")}</select></label>
     <label>${esc(t("cat"))}<select id="fKategori">${KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join("")}</select></label>
     <div><div class="lbl">${esc(t("sev"))}</div><div class="seg" id="fOnem"></div></div>
     <label>${esc(t("desc"))}<textarea id="fAciklama" placeholder="${esc(t("phDesc"))}">${esc(item?.aciklama || "")}</textarea></label>
