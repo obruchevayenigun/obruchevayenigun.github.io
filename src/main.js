@@ -395,7 +395,7 @@ function renderDet() {
     if (tas && i.durum === "acik") return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
     if (!st) return "";
     if (D.mode === "close") return fixBlock("doClose", t("closeSave"));
-    return `<div><div class="lbl">${esc(t("changeStatus"))}</div>
+    return `${i.durum === "acik" ? `<button class="ok wide" type="button" data-a="mode2" data-m="close">${esc(t("closeDirect"))}</button><p class="note">${esc(t("closeDirectNote"))}</p>` : ""}<div><div class="lbl">${esc(t("changeStatus"))}</div>
       ${i.durum === "kontrol" ? `<div class="pdfrow"><button class="ok" type="button" data-a="mode2" data-m="close">${esc(t("approve"))}</button><button type="button" data-a="setDur" data-d="acik">${esc(t("reject"))}</button></div>`
         : `<div class="seg">${DURUMLAR.map((k) => `<button type="button" data-a="setDur" data-d="${k}" aria-pressed="${i.durum === k}">${esc(durN(k))}</button>`).join("")}</div>`}
       <label class="mt">${esc(t("statusNote"))}<input id="dNote" placeholder="${esc(t("phStatusNote"))}"></label></div>`;
