@@ -26,7 +26,7 @@ const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString(getLang() === "ru" ? 
 const rid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const toast = (m) => { const el = $("#toast"); el.textContent = m; el.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(() => (el.style.display = "none"), 3000); };
 const noStr = (i) => (i.no ? "UY-" + String(i.no).padStart(3, "0") : t("noPending"));
-const yer = (i, lg) => [i.blok, i.kat ? i.kat + t("katSuf", null, lg) : "", i.aks].filter(Boolean).join(" · ") || t("yerYok", null, lg);
+const yer = (i, lg) => [i.blok, i.kat ? (/^отм/i.test(i.kat) ? i.kat : i.kat + t("katSuf", null, lg)) : "", i.aks].filter(Boolean).join(" · ") || t("yerYok", null, lg);
 const isLate = (i) => i.durum !== "kapali" && i.termin && i.termin < today();
 const authErr = (e) => {
   const c = e?.code || "";
@@ -120,7 +120,7 @@ if (configured) {
 /* ---------- durum ---------- */
 const S = {
   user: null, profile: null, firms: {}, ayar: {}, items: [], ready: false, users: [],
-  filt: "", q: "", cat: "", firm: "", online: navigator.onLine, loginMode: "login",
+  filt: "", q: "", cat: "", firm: "", src: "", online: navigator.onLine, loginMode: "login",
 };
 let subs = [], profileUnsub = null, mainStarted = "";
 const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
@@ -219,6 +219,7 @@ function viewMain() {
       <input id="q" type="search" placeholder="${esc(t("search"))}" value="${esc(S.q)}">
       <select id="fCat"></select>
       ${st ? `<select id="fFirm"></select>` : ""}
+      <select id="fSrc"><option value="">${esc(t("srcAll"))}</option><option value="LSR">${esc(t("srcLsr"))}</option><option value="ic">${esc(t("srcIc"))}</option></select>
     </div>
     <div class="list" id="list"></div>
   </div>
@@ -227,6 +228,7 @@ function viewMain() {
 }
 function renderSelects() {
   const fc = $("#fCat"); if (fc) { fc.innerHTML = `<option value="">${esc(t("allCat"))}</option>` + KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join(""); fc.value = S.cat; }
+  const fs = $("#fSrc"); if (fs) fs.value = S.src;
   const ff = $("#fFirm"); if (ff) { ff.innerHTML = `<option value="">${esc(t("allFirm"))}</option>` + firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join(""); ff.value = S.firm; }
 }
 const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f })).filter((f) => all || f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
@@ -242,7 +244,8 @@ function renderList() {
     if (S.filt === "gec" ? !isLate(i) : S.filt && i.durum !== S.filt) return false;
     if (S.cat && i.kategori !== S.cat) return false;
     if (S.firm && i.firmaId !== S.firm) return false;
-    if (q && ![noStr(i), i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q)) return false;
+    if (S.src && (S.src === "LSR" ? i.kaynak !== "LSR" : i.kaynak === "LSR")) return false;
+    if (q && ![noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q)) return false;
     return true;
   }).sort((a, b) => (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) || (order[a.onem] ?? 9) - (order[b.onem] ?? 9) || (b.acilis || "").localeCompare(a.acilis || ""));
   if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
@@ -251,7 +254,7 @@ function renderList() {
     const th = (i.fotolar || [])[0]?.th;
     return `<button class="item d-${esc(i.durum)}" type="button" data-a="det" data-id="${esc(i._id)}">
       ${th && th.startsWith("data:image/") ? `<img class="thumb" src="${esc(th)}" alt="">` : `<div class="thumb">${esc(t("noPhotoShort"))}</div>`}
-      <div><h3>${esc(noStr(i))} · ${esc(tr(i.baslik))}</h3>
+      <div><h3>${esc(noStr(i))}${i.kaynak === "LSR" ? ` <span class="tag lsr">ЛСР ${esc(i.disNo || "")}</span>` : ""} · ${esc(tr(i.baslik))}</h3>
       <div class="meta"><span>${esc(yer(i))}</span><span>${esc(catN(i.kategori))}</span></div>
       <div class="meta mt"><span class="tag sev-${esc(i.onem)}">${esc(sevN(i.onem))}</span><span class="dur">${esc(durN(i.durum))}</span>
       ${i.firmaAd ? `<span>${esc(i.firmaAd)}</span>` : ""}
@@ -401,6 +404,7 @@ function renderDet() {
     ${i._pending ? `<div class="pendbox">${esc(t("pendingLong"))}</div>` : ""}
     ${imgs(i.fotolar, "f") || `<div class="empty">${esc(t("noPhoto"))}</div>`}
     <dl class="kv">
+      ${i.kaynak === "LSR" ? `<dt>${esc(t("kaynak"))}</dt><dd><b>${esc(t("lsrRef", [i.disNo || "—", fmt(i.disTarih)]))}</b>${i.disTur ? " · " + esc(i.disTur) : ""}</dd>` : ""}
       <dt>${esc(t("durum"))}</dt><dd><b>${esc(durN(i.durum))}</b>${isLate(i) ? ` · <span class="late-t">${esc(t("terminGecti"))}</span>` : ""}</dd>
       <dt>${esc(t("yer"))}</dt><dd>${esc(yer(i))}</dd>
       <dt>${esc(t("cat"))}</dt><dd>${esc(catN(i.kategori))}</dd>
@@ -553,7 +557,7 @@ async function pdfGo(withSig) {
 
 async function doExcel() {
   const head = t("xl");
-  const rows = S.items.slice().sort((a, b) => (a.no || 1e9) - (b.no || 1e9)).map((i) => [noStr(i), i.baslik, i.blok, i.kat, i.aks, catN(i.kategori), sevN(i.onem), durN(i.durum), i.firmaAd, fmt(i.termin), fmt(i.acilis), i.acanAd, i.kapanis ? fmt(i.kapanis) : "", i.aciklama, i.normatif || "", i.onlem || "", i.duzeltmeNot || "", i.kapanisNot || ""]);
+  const rows = S.items.slice().sort((a, b) => (a.no || 1e9) - (b.no || 1e9)).map((i) => [noStr(i) + (i.disNo ? " / ЛСР " + i.disNo : ""), i.baslik, i.blok, i.kat, i.aks, catN(i.kategori), sevN(i.onem), durN(i.durum), i.firmaAd, fmt(i.termin), fmt(i.acilis), i.acanAd, i.kapanis ? fmt(i.kapanis) : "", i.aciklama, i.normatif || "", i.onlem || "", i.duzeltmeNot || "", i.kapanisNot || ""]);
   const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
   ws["!cols"] = head.map((_, k) => ({ wch: [10, 34, 12, 6, 10, 22, 11, 16, 24, 11, 11, 18, 11, 50, 50, 40, 40, 40][k] || 14 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, getLang() === "ru" ? "Несоответствия" : "Uygunsuzluklar");
@@ -587,6 +591,81 @@ function openAdmin() {
   if (!usersUnsub) usersUnsub = onSnapshot(collection(db, "users"), (s) => { S.users = s.docs.map((d) => ({ id: d.id, ...d.data() })); if (sheetOpen("admin") && adminTab === "users") renderAdmin(); }, () => {});
   $("#sheet").dataset.kind = "admin"; renderAdmin(); $("#sheet").classList.add("on"); $("#sheet").scrollTop = 0;
 }
+/* ---------- LSR предписания içe aktarma (admin) ---------- */
+const TRL = { а: "a", б: "b", в: "v", г: "g", д: "d", е: "e", ё: "e", ж: "j", з: "z", и: "i", й: "i", к: "k", л: "l", м: "m", н: "n", о: "o", п: "p", р: "r", с: "s", т: "t", у: "u", ф: "f", х: "h", ц: "c", ч: "c", ш: "s", щ: "s", ы: "i", э: "e", ю: "u", я: "a", ğ: "g", ü: "u", ş: "s", ı: "i", ö: "o", ç: "c", y: "i", x: "h", w: "v" };
+const firmKey = (s) => String(s || "").toLowerCase().replace(/ооо|зао|llc|«|»|"/g, "").split("").map((c) => TRL[c] ?? c).join("").replace(/[^a-z0-9]/g, "").replace(/(.)\1+/g, "$1");
+function findFirm(ad) {
+  if (ad === "Енигюн") { const own = firmList(true).find((f) => f.bizim); if (own) return own.id; }
+  const k = firmKey(ad);
+  const f = firmList(true).find((f) => { const fk = firmKey(f.ad); return fk === k || (fk.length > 3 && k.length > 3 && (fk.includes(k) || k.includes(fk))); });
+  return f?.id || "";
+}
+let importing = false;
+async function lsrImport(input) {
+  const files = [...(input.files || [])]; input.value = "";
+  if (!files.length || importing) return;
+  if (!navigator.onLine) { toast(t("needOnline")); return; }
+  const log = (m) => { const el = $("#impLog"); if (el) { el.textContent += m + "\n"; el.scrollTop = el.scrollHeight; } };
+  importing = true; let added = 0, skipped = 0;
+  try {
+    for (const file of files) {
+      log(`${file.name} …`);
+      const data = JSON.parse(await file.text());
+      if (data.tur !== "LSR-ice-aktar") { log(t("impBad")); continue; }
+      for (const ad of [...new Set(data.kayitlar.map((r) => r.firmaAd).filter(Boolean))]) {
+        if (!findFirm(ad)) {
+          const ref = doc(collection(db, "firmalar"));
+          await setDoc(ref, { ad, aktif: true });
+          S.firms[ref.id] = { ad, aktif: true };
+          log(t("impFirmNew", ad));
+        }
+      }
+      for (const r of data.kayitlar) {
+        const ref = doc(db, "ncr", r.id);
+        if ((await getDoc(ref)).exists()) { skipped++; continue; }
+        // önce tam boy fotoğraflar (paket başına ~7 MB)
+        let b = writeBatch(db), sz = 0;
+        for (const f of data.fotolar[r.id] || []) {
+          if (sz && sz + f.d.length > 7e6) { await b.commit(); b = writeBatch(db); sz = 0; }
+          b.set(doc(db, "ncr", r.id, "foto", f.id), { d: f.d, tur: f.tur === "duzeltme" ? "kapanis" : f.tur, t: r.disTarih || "" });
+          sz += f.d.length;
+        }
+        if (sz) await b.commit();
+        const firmaId = findFirm(r.firmaAd);
+        const now = new Date().toISOString();
+        const acilis = r.disTarih ? r.disTarih + "T09:00:00.000Z" : now;
+        const kapali = r.durum === "kapali";
+        const kap = kapali ? (r.kapanis || r.termin || r.disTarih) + "T15:00:00.000Z" : "";
+        const g = [{ t: acilis, k: "open", u: "ЛСР" }];
+        if (kapali) g.push({ t: kap, k: "close", u: "ЛСР", n: r.kapanisNot || "" });
+        else if (r.durumNot) g.push({ t: now, k: "status", d: "acik", u: "ЛСР", n: r.durumNot });
+        await runTransaction(db, async (tx) => {
+          const cnt = doc(db, "config", "counter"); const c = await tx.get(cnt);
+          const n = (c.exists() ? c.data().n : 0) + 1;
+          tx.set(cnt, { n });
+          tx.set(ref, {
+            no: n, kaynak: "LSR", disNo: r.disNo || "", disTarih: r.disTarih || "", disTur: r.disTur || "", satir: r.satir || 0,
+            baslik: r.baslik, aciklama: r.aciklama || "", normatif: r.normatif || "", onlem: r.onlem || "",
+            blok: r.blok || "", kat: r.kat || "", aks: r.aks || "", kategori: r.kategori, onem: r.onem,
+            firmaId, firmaAd: S.firms[firmaId]?.ad || r.firmaAd || "", termin: r.termin || "",
+            durum: r.durum, acan: S.user.uid, acanAd: "ЛСР", acilis,
+            fotolar: r.fotolar || [], kapanisFoto: r.duzeltmeFoto || [],
+            ...(kapali ? { kapanis: kap, kapanisNot: r.kapanisNot || "" } : {}),
+            gecmis: g, guncelleme: now,
+            // kapalılar için bildirim gitmesin; açıklar taşerona bir kez "yeni" olarak gider, eski terminler için "termin geçti" yağmuru olmasın
+            bild: { say: kapali ? g.length : 0, gec: r.termin || "" },
+          });
+        });
+        added++;
+        if (added % 10 === 0) log(t("impProg", [added, skipped]));
+      }
+    }
+    log(t("impDone", [added, skipped])); toast(t("impDone", [added, skipped]));
+  } catch (e) {
+    console.error(e); log(t("impErr") + " " + (e.message || e));
+  }
+  importing = false;
+}
 function renderAdmin() {
   const tabs = ["users", "firms", "settings"].map((k) => `<button type="button" data-a="atab" data-t="${k}" aria-pressed="${adminTab === k}">${esc(t("tab_" + k))}</button>`).join("");
   let body = "";
@@ -607,7 +686,10 @@ function renderAdmin() {
       <label>${esc(t("setFirma"))}<input id="aFirma" value="${esc(S.ayar.firma || "")}" placeholder="ООО «…»"></label>
       <label>${esc(t("setProje"))}<input id="aProje" value="${esc(S.ayar.proje || "")}" placeholder="ЖК «…», корпус 1"></label>
       <label>${esc(t("setIsveren"))}<input id="aIsveren" value="${esc(S.ayar.isveren || "")}" placeholder="ООО «…»"></label>
-      <button class="primary wide" type="button" data-a="saveAyar">${esc(t("save"))}</button>`;
+      <button class="primary wide" type="button" data-a="saveAyar">${esc(t("save"))}</button>
+      <div class="lbl mt">${esc(t("impTitle"))}</div><p class="note">${esc(t("impNote"))}</p>
+      <label class="btnfile">${esc(t("impPick"))}<input id="impFile" type="file" accept=".json,application/json" multiple hidden></label>
+      <div id="impLog" class="implog"></div>`;
   }
   $("#sheet").innerHTML = `${bar(t("adminPanel"))}<div class="form"><div class="seg tabs">${tabs}</div>${body}</div>`;
 }
@@ -879,6 +961,7 @@ app.addEventListener("click", (e) => {
   const f = A[el.dataset.a]; if (f) f(el, e);
 });
 app.addEventListener("change", (e) => {
+  if (e.target.id === "impFile") { lsrImport(e.target); return; }
   if (e.target.id === "fNormSec" && e.target.value) {
     const ta = $("#fNorm"), ru = NORMLAR[+e.target.value]?.[0] || "";
     const lines = ta.value.split("\n").map((x) => x.trim()).filter(Boolean).map((x) => x.replace(/^\d+\.\s*/, ""));
@@ -890,6 +973,7 @@ app.addEventListener("input", (e) => {
   if (e.target.id === "q") { S.q = e.target.value; renderList(); }
   if (e.target.id === "fCat") { S.cat = e.target.value; renderList(); }
   if (e.target.id === "fFirm") { S.firm = e.target.value; renderList(); }
+  if (e.target.id === "fSrc") { S.src = e.target.value; renderList(); }
 });
 app.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.target.id === "lPass" || e.target.id === "lEmail")) { const b = view.querySelector("[data-a=doLogin],[data-a=doCreate]"); b?.click(); }

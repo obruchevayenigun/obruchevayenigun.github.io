@@ -69,9 +69,11 @@ service cloud.firestore {
     match /ncr/{id} {
       allow read: if isStaff()
         || (isTaseron() && resource.data.firmaId == me().firmaId);
-      allow create: if isStaff()
+      allow create: if (isStaff()
         && request.resource.data.acan == request.auth.uid
-        && request.resource.data.durum == 'acik';
+        && request.resource.data.durum == 'acik')
+        // Admin, LSR предписанияlarını (kapalılar dahil) içe aktarabilir
+        || (isAdmin() && request.resource.data.kaynak == 'LSR' && request.resource.data.acan == request.auth.uid);
       // Taşeron yalnızca "düzelttim, kontrole gönder" yapabilir.
       allow update: if isStaff()
         || (isTaseron()
