@@ -58,7 +58,20 @@ export async function saveAndShare(filename, base64, mime) {
 // Web sürümü: internetsiz açılabilmesi için service worker
 export function registerSW() {
   if (isNative || !("serviceWorker" in navigator) || location.protocol !== "https:") return;
-  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+  const had = !!navigator.serviceWorker.controller;
+  let reloaded = false;
+  // Yeni sürüm yayınlanınca açık sayfayı kendiliğinden yenile (form/akt açık değilse)
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (!had || reloaded) return;
+    const busy = () => document.querySelector("#sheet.on, #sheet2.on");
+    const go = () => { if (reloaded) return; if (busy()) return setTimeout(go, 5000); reloaded = true; location.reload(); };
+    go();
+  });
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
+    setInterval(check, 15 * 60e3);
+  }).catch(() => {}));
 }
 // iPhone Safari'de, ana ekrana eklenmemişse ipucu göster
 export const showIosHint = () => !isNative && /iPhone|iPad|iPod/.test(navigator.userAgent) && !window.navigator.standalone;
