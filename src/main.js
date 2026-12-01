@@ -16,10 +16,12 @@ registerSW();
 import { translate, cachedTr, isAutoTr, setAutoTr } from "./translate.js";
 import { enablePush, pushStatus } from "./push.js";
 import { makePdf } from "./pdf.js";
+import { makeLsrAkt, splitItems, LSR_VARS, lsrVal } from "./lsrakt.js";
 
 /* ---------- yardımcılar ---------- */
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const DUR_RU = { acik: "Не устранено", kontrol: "На проверке", kapali: "Устранено" };
 const today = () => new Date().toISOString().slice(0, 10);
 const fmt = (d) => (d ? String(d).slice(0, 10).split("-").reverse().join(".") : "—");
 const fmtDT = (iso) => (iso ? new Date(iso).toLocaleString(getLang() === "ru" ? "ru-RU" : "tr-TR", { dateStyle: "short", timeStyle: "short" }) : "—");
@@ -419,6 +421,7 @@ function renderDet() {
       ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(tr(i.duzeltmeNot))}</dd>` : ""}
       ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(tr(i.kapanisNot))}</dd>` : ""}
     </dl>
+    ${st && i.kaynak === "LSR" ? `<div class="lsrbox"><div class="lbl">${esc(t("lsrAktT"))}</div><p class="note">${esc(i.lsrAkt?.t ? t("lsrAktDone", fmtDT(i.lsrAkt.t)) : i.durum === "kapali" ? t("lsrAktReady") : t("lsrAktNote"))}</p><button class="primary wide" type="button" data-a="lsrAkt">${esc(t("lsrAktBtn"))}</button></div>` : ""}
     ${st || tas ? `<div class="pdfbox"><div class="lbl">${esc(t(tas ? "pdfTitleTas" : "pdfTitle"))}</div><p class="note">${esc(t(tas ? "pdfNoteTas" : "pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
     ${isAutoTr() && (trUsed || D.orig) ? `<div class="trnote">${esc(D.orig ? t("origShown") : t("autoTr"))} · <button type="button" class="link" data-a="trToggle">${esc(D.orig ? t("showTr") : t("showOrig"))}</button></div>` : ""}
     ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
@@ -555,12 +558,76 @@ async function pdfGo(withSig) {
   await doPdf(lg, document.querySelector(`#sheet [data-a=pdf][data-l=${lg}]`), sig);
 }
 
+/* ---------- ЛСР'ye устранение aktı ---------- */
+let LA = null;
+const lsrSigner = () => { try { return JSON.parse(localStorage.getItem("uy-lsr-imzaci") || "null"); } catch { return null; } };
+function openLsrAkt() {
+  const i = S.items.find((x) => x._id === curId); if (!i) return;
+  const items = splitItems(i.aciklama || i.baslik);
+  const tarih = String(i.kapanis || today()).slice(0, 10);
+  const sg = lsrSigner() || { fio: S.profile.ad || "", gorev: S.profile.gorev || "" };
+  const nPh = (i.duzeltmeFoto || []).length + (i.kapanisFoto || []).filter((p) => !String(p.id).startsWith("lsr")).length;
+  let mine = ""; try { mine = localStorage.getItem(sigKey()) || ""; } catch {}
+  openSheet(`${bar(t("lsrAktT"))}
+  <div class="form">
+    <p class="note">${esc(t("lsrAktHint", [i.disNo || "—", fmt(i.disTarih)]))}</p>
+    <label>${esc(t("lsrAktDate"))}<input type="date" id="laDate" value="${esc(tarih)}"></label>
+    ${items.map((x, k) => `<div class="lsrrow"><div class="tx">${items.length > 1 ? k + 1 + ". " : ""}${esc(x.length > 220 ? x.slice(0, 220) + "…" : x)}</div>
+      <div class="two"><label>${esc(t("lsrFixDate"))}<input type="date" data-la-d="${k}" value="${esc(tarih)}"></label>
+      <label>${esc(t("lsrNot"))}<input data-la-n="${k}" placeholder="${esc(t("lsrNotPh"))}"></label></div></div>`).join("")}
+    <p class="note mt">${esc(t("lsrPhotos", nPh))}</p>
+    <label class="check"><input type="checkbox" id="laBefore"> ${esc(t("lsrBefore"))}</label>
+    <div class="sigbox">
+      <div class="lbl">${esc(t("lsrSigner"))}</div>
+      <label>${esc(t("adSoyad"))}<input id="laFio" value="${esc(sg.fio)}"></label>
+      <label>${esc(t("gorev"))}<input id="laGorev" value="${esc(sg.gorev)}" placeholder="Руководитель проекта"></label>
+      <canvas class="pad" id="padLa"></canvas>
+      <div class="sigrow"><label class="check"><input type="checkbox" id="laSign" ${mine ? "checked" : ""}> ${esc(t("lsrSignPut"))}</label><button type="button" data-a="sigClear" data-p="la">${esc(t("clear"))}</button></div>
+    </div>
+    <button class="primary wide" type="button" data-a="lsrGo">${esc(t("lsrMake"))}</button>
+  </div>`, "sheet2");
+  $("#sheet2").dataset.kind = "lsr";
+  SIG = { lg: "ru", pads: { la: sigPad($("#padLa")) } };
+  if (mine) SIG.pads.la.load(mine);
+  LA = { items };
+}
+async function lsrGo(btn) {
+  const i = S.items.find((x) => x._id === curId); if (!i || !LA) return;
+  const aktTarih = $("#laDate").value || today();
+  const rows = LA.items.map((text, k) => ({ text, tarih: $(`[data-la-d="${k}"]`).value || aktTarih, not: $(`[data-la-n="${k}"]`).value.trim() }));
+  const signer = { fio: $("#laFio").value.trim(), gorev: $("#laGorev").value.trim() };
+  try { localStorage.setItem("uy-lsr-imzaci", JSON.stringify(signer)); } catch {}
+  const pad = SIG?.pads.la; let sig = "";
+  if ($("#laSign").checked && pad && !pad.isEmpty()) { sig = pad.data(); try { localStorage.setItem(sigKey(), sig); } catch {} }
+  const before = $("#laBefore").checked;
+  const old = btn.textContent; btn.disabled = true; btn.textContent = t("prep");
+  try {
+    const after = [...(i.duzeltmeFoto || []), ...(i.kapanisFoto || []).filter((p) => !String(p.id).startsWith("lsr"))];
+    const list = [...(before ? (i.fotolar || []).filter((p) => !String(p.id).includes("p1")).slice(0, 4) : []), ...after];
+    const photos = (await Promise.all(list.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
+    const b64 = await makeLsrAkt({ i, ayar: S.ayar, fmt, rows, aktTarih, signer, sig, photos });
+    const name = `Акт об устранении нарушений по предписанию №${String(i.disNo || noStr(i)).replace(/[\\/:*?"<>|]/g, "-")} от ${fmt(i.disTarih)}.pdf`;
+    await saveAndShare(name, b64, "application/pdf");
+    commitSoft(updateDoc(doc(db, "ncr", i._id), { lsrAkt: { t: new Date().toISOString(), tarih: aktTarih, u: S.profile.ad || "" } }));
+    closeSheet("sheet2"); SIG = null; LA = null;
+  } catch (e) { console.error(e); toast(t("pdfErr")); }
+  btn.disabled = false; btn.textContent = old;
+}
+
 async function doExcel() {
   const head = t("xl");
   const rows = S.items.slice().sort((a, b) => (a.no || 1e9) - (b.no || 1e9)).map((i) => [noStr(i) + (i.disNo ? " / ЛСР " + i.disNo : ""), i.baslik, i.blok, i.kat, i.aks, catN(i.kategori), sevN(i.onem), durN(i.durum), i.firmaAd, fmt(i.termin), fmt(i.acilis), i.acanAd, i.kapanis ? fmt(i.kapanis) : "", i.aciklama, i.normatif || "", i.onlem || "", i.duzeltmeNot || "", i.kapanisNot || ""]);
   const ws = XLSX.utils.aoa_to_sheet([head, ...rows]);
   ws["!cols"] = head.map((_, k) => ({ wch: [10, 34, 12, 6, 10, 22, 11, 16, 24, 11, 11, 18, 11, 50, 50, 40, 40, 40][k] || 14 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, getLang() === "ru" ? "Несоответствия" : "Uygunsuzluklar");
+  const lsr = S.items.filter((i) => i.kaynak === "LSR").sort((a, b) => (a.satir || 0) - (b.satir || 0) || (a.disTarih || "").localeCompare(b.disTarih || ""));
+  if (lsr.length) {
+    const h2 = ["№ п.п.", "№ предписания", "Дата", "ОТ/СМР", "Содержание Предписания", "Срок устранения", "Устранено/Не устранено", "№ акта об устранении", "Дата устранения", "Ответственный", "Статус в приложении", "№ в приложении"];
+    const r2 = lsr.map((i, k) => [k + 1, i.disNo, fmt(i.disTarih), i.disTur || "", i.aciklama, fmt(i.termin), i.durum === "kapali" ? "√" : "", i.durum === "kapali" ? i.disNo : "", i.durum === "kapali" ? fmt(i.lsrAkt?.tarih || i.kapanis) : "", i.firmaAd || "", DUR_RU[i.durum] || i.durum, noStr(i)]);
+    const w2 = XLSX.utils.aoa_to_sheet([h2, ...r2]);
+    w2["!cols"] = [6, 12, 11, 8, 70, 12, 12, 14, 12, 16, 14, 10].map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(wb, w2, "Реестр ЛСР");
+  }
   try { await saveAndShare(`${getLang() === "ru" ? "Nesootvetstviya" : "Uygunsuzluklar"}_${today()}.xlsx`, XLSX.write(wb, { type: "base64", bookType: "xlsx" }), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"); }
   catch (e) { toast(t("errGeneric")); }
 }
@@ -687,6 +754,9 @@ function renderAdmin() {
       <label>${esc(t("setProje"))}<input id="aProje" value="${esc(S.ayar.proje || "")}" placeholder="ЖК «…», корпус 1"></label>
       <label>${esc(t("setIsveren"))}<input id="aIsveren" value="${esc(S.ayar.isveren || "")}" placeholder="ООО «…»"></label>
       <button class="primary wide" type="button" data-a="saveAyar">${esc(t("save"))}</button>
+      <div class="lbl mt">${esc(t("lsrSetT"))}</div><p class="note">${esc(t("lsrSetNote"))}</p>
+      ${Object.keys(LSR_VARS).map((k) => `<label>${esc(t("ls_" + k))}<textarea id="a_${k}" rows="${k === "lsrObj" ? 3 : 1}">${esc(lsrVal(S.ayar, k))}</textarea></label>`).join("")}
+      <button class="primary wide" type="button" data-a="saveLsr">${esc(t("save"))}</button>
       <div class="lbl mt">${esc(t("impTitle"))}</div><p class="note">${esc(t("impNote"))}</p>
       <label class="btnfile">${esc(t("impPick"))}<input id="impFile" type="file" accept=".json,application/json" multiple hidden></label>
       <div id="impLog" class="implog"></div>`;
@@ -888,6 +958,7 @@ const A = {
     const i = S.items.find((x) => x._id === curId); if (!i) return;
     const note = $("#dText").value.trim();
     await writeStatus(i, { durum: "kapali", kapanis: new Date().toISOString(), kapanisNot: note, kapanisFoto: [...(i.kapanisFoto || []), ...D.photos.map((p) => ({ id: p.id, th: p.th }))] }, { k: "close", n: note }, D.photos, "kapanis");
+    if (i.kaynak === "LSR") openLsrAkt();
   },
   async setDur(el) {
     const i = S.items.find((x) => x._id === curId); if (!i) return;
@@ -899,6 +970,9 @@ const A = {
   pdf: (el) => (isStaff() ? openSign(el.dataset.l) : doPdf(el.dataset.l, el, null)),
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
+  lsrAkt: () => openLsrAkt(),
+  lsrGo: (el) => lsrGo(el),
+  saveLsr: async () => { const o = {}; Object.keys(LSR_VARS).forEach((k) => (o[k] = $("#a_" + k).value.trim())); await commitSoft(setDoc(doc(db, "config", "ayar"), { ...S.ayar, ...o })); toast(t("saved")); },
   async del(el) {
     if (!el.dataset.sure) { el.dataset.sure = "1"; el.textContent = t("delSure"); return; }
     const i = S.items.find((x) => x._id === curId); if (!i) return;
@@ -954,7 +1028,7 @@ const A = {
   async ownFirm(el) { const f = S.firms[el.dataset.id]; await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { bizim: !f?.bizim })); },
   autoTr: (el) => { setAutoTr(el.checked); renderList(); },
   async toggleFirm(el) { const f = S.firms[el.dataset.id]; await commitSoft(updateDoc(doc(db, "firmalar", el.dataset.id), { aktif: f?.aktif === false })); },
-  async saveAyar() { await commitSoft(setDoc(doc(db, "config", "ayar"), { firma: $("#aFirma").value.trim(), proje: $("#aProje").value.trim(), isveren: $("#aIsveren").value.trim() })); toast(t("saved")); },
+  async saveAyar() { await commitSoft(setDoc(doc(db, "config", "ayar"), { ...S.ayar, firma: $("#aFirma").value.trim(), proje: $("#aProje").value.trim(), isveren: $("#aIsveren").value.trim() })); toast(t("saved")); },
 };
 app.addEventListener("click", (e) => {
   const el = e.target.closest("[data-a]"); if (!el || el.disabled) return;
