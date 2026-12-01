@@ -252,7 +252,7 @@ function zoneOf(i) {
   const m = b.match(/[КK]\s*([12])\s*[СC]?\s*(\d)?/);
   if (m && m[1] === "2") return "k2";
   if (m && m[1] === "1" && m[2]) return m[2] === "1" ? "k1s1" : "k1s26";
-  if (/паркинг|автостоянк|стилобат|otopark/i.test(txt)) return "park";
+  if (/паркинг|автостоянк|стилобат|otopark|отм\.?\s*(от\s*)?-\s*\d/i.test(txt)) return "park";
   const m2 = txt.match(/[КK]\s*([12])\s*[СC]\s*(\d)/);
   if (m2) return m2[1] === "2" ? "k2" : m2[2] === "1" ? "k1s1" : "k1s26";
   return "";
