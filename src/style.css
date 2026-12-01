@@ -184,3 +184,7 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .oz tr.sel td{background:rgba(47,93,124,.14)}
 .ozet .ozh{font-weight:700}
 .ozz{margin-top:10px}.ozz summary{font-weight:700;cursor:pointer;padding:6px 0}
+.dlbox{position:fixed;inset:0;background:rgba(0,0,0,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.dlcard{background:var(--card);color:var(--ink);border-radius:16px;padding:18px;width:min(420px,100%);display:grid;gap:10px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.dlt{font-weight:700;font-size:18px}.dlf{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.dlb{display:grid;gap:8px}.dlb button{min-height:48px;font-size:16px}.dlmsg{font-size:14px;color:var(--green)}

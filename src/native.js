@@ -33,26 +33,51 @@ export async function pickPhotos(labels) {
   });
 }
 
-// Oluşturulan dosyayı (PDF / Excel) telefonda paylaş menüsüyle aç: WhatsApp, Telegram, e-posta, Dosyalar…
+// Oluşturulan dosya (PDF / Excel) için pencere: İndir / Aç / Paylaş düğmeleri.
+// Düğmeler kullanıcının dokunuşuyla çalışır; böylece tarayıcı indirmeyi engellemez.
+const DL_T = {
+  tr: { t: "Dosya hazır", dl: "İndir", open: "Aç", share: "Paylaş (WhatsApp, Telegram…)", close: "Kapat", saved: "Kaydedildi: Belgeler klasörü" },
+  ru: { t: "Файл готов", dl: "Скачать", open: "Открыть", share: "Поделиться (WhatsApp, Telegram…)", close: "Закрыть", saved: "Сохранено в папку «Документы»" },
+};
+function dlBox(filename, actions) {
+  const lg = (localStorage.getItem("uy-lang") || "tr") === "ru" ? "ru" : "tr", T = DL_T[lg];
+  document.getElementById("dlbox")?.remove();
+  const box = document.createElement("div");
+  box.id = "dlbox"; box.className = "dlbox";
+  box.innerHTML = `<div class="dlcard"><div class="dlt">${T.t}</div><div class="dlf"></div><div class="dlb"></div><div class="dlmsg"></div></div>`;
+  box.querySelector(".dlf").textContent = filename;
+  const bb = box.querySelector(".dlb");
+  for (const [k, fn, cls] of actions) {
+    const b = document.createElement("button"); b.type = "button"; b.textContent = T[k]; if (cls) b.className = cls;
+    b.onclick = async () => { try { const m = await fn(); if (m) box.querySelector(".dlmsg").textContent = T[m] || m; } catch (e) { box.querySelector(".dlmsg").textContent = String(e?.message || e); } };
+    bb.appendChild(b);
+  }
+  const c = document.createElement("button"); c.type = "button"; c.textContent = T.close; c.className = "link";
+  c.onclick = () => box.remove(); bb.appendChild(c);
+  box.addEventListener("click", (e) => { if (e.target === box) box.remove(); });
+  document.body.appendChild(box);
+}
 export async function saveAndShare(filename, base64, mime) {
   if (isNative) {
-    await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
-    const { uri } = await Filesystem.getUri({ path: filename, directory: Directory.Cache });
-    try { await Share.share({ title: filename, files: [uri] }); } catch { /* paylaşım kapatıldı */ }
+    const safe = filename.replace(/[\\/:*?"<>|]/g, "-");
+    await Filesystem.writeFile({ path: safe, data: base64, directory: Directory.Cache });
+    const { uri } = await Filesystem.getUri({ path: safe, directory: Directory.Cache });
+    dlBox(filename, [
+      ["dl", async () => { try { await Filesystem.requestPermissions(); } catch {} await Filesystem.writeFile({ path: safe, data: base64, directory: Directory.Documents, recursive: true }); return "saved"; }, "primary"],
+      ["share", async () => { try { await Share.share({ title: filename, files: [uri] }); } catch { /* kapatıldı */ } }],
+    ]);
     return;
   }
   const bin = atob(base64), buf = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
   const file = new File([buf], filename, { type: mime });
-  // iPhone ve Android tarayıcıda: paylaş menüsü (WhatsApp, Telegram, Dosyalar…)
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: filename }); return; } catch (e) { if (e?.name === "AbortError") return; }
-  }
   const url = URL.createObjectURL(file);
-  const a = document.createElement("a");
-  a.href = url; a.download = filename;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 60000);
+  const acts = [
+    ["dl", () => { const a = document.createElement("a"); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); }, "primary"],
+  ];
+  if (mime === "application/pdf") acts.push(["open", () => { window.open(url, "_blank"); }]);
+  if (navigator.canShare && navigator.canShare({ files: [file] })) acts.push(["share", async () => { try { await navigator.share({ files: [file], title: filename }); } catch { /* kapatıldı */ } }]);
+  dlBox(filename, acts);
 }
 
 // Web sürümü: internetsiz açılabilmesi için service worker
