@@ -122,7 +122,7 @@ if (configured) {
 /* ---------- durum ---------- */
 const S = {
   user: null, profile: null, firms: {}, ayar: {}, items: [], ready: false, users: [],
-  filt: "", q: "", cat: "", firm: "", src: "", online: navigator.onLine, loginMode: "login",
+  filt: "", q: "", cat: "", firm: "", src: "", zone: "", online: navigator.onLine, loginMode: "login",
 };
 let subs = [], profileUnsub = null, mainStarted = "";
 const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
@@ -217,6 +217,7 @@ function viewMain() {
     </div>
     <div class="pushban" id="pushBanner" hidden><span>${esc(t("pushAsk"))}</span><button class="primary" type="button" data-a="pushOn">${esc(t("pushOnBtn"))}</button><button type="button" class="link" data-a="pushHide">${esc(t("later"))}</button></div>
     <div class="stats" id="stats"></div>
+    ${st ? `<div id="ozet"></div>` : ""}
     <div class="tools">
       <input id="q" type="search" placeholder="${esc(t("search"))}" value="${esc(S.q)}">
       <select id="fCat"></select>
@@ -235,11 +236,57 @@ function renderSelects() {
 }
 const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f })).filter((f) => all || f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
 
+/* ---------- bölgeler ve sorumlular (Енигюн) ---------- */
+const BOLGELER = [
+  { k: "k1s1", ad: "К1 С1", sor: "İrfan Seyhan" },
+  { k: "k1s26", ad: "К1 С2–6 · кровли / изоляция", sor: "Ferdi Kürt" },
+  { k: "park", ad: "Паркинг", sor: "Kadir Kudu" },
+  { k: "k2", ad: "К2 С1–5", sor: "Polat" },
+];
+function zoneOf(i) {
+  if (i.bolge) return i.bolge;
+  const txt = [i.blok, i.kat, i.aks, i.baslik, i.aciklama].join(" ");
+  if (/кровл|изоляц|гидроизол|пароизол|теплоизол|çatı|izolasyon/i.test(txt)) return "k1s26";
+  const b = String(i.blok || "");
+  if (/паркинг|parking|otopark/i.test(b)) return "park";
+  const m = b.match(/[КK]\s*([12])\s*[СC]?\s*(\d)?/);
+  if (m && m[1] === "2") return "k2";
+  if (m && m[1] === "1" && m[2]) return m[2] === "1" ? "k1s1" : "k1s26";
+  if (/паркинг|автостоянк|стилобат|otopark/i.test(txt)) return "park";
+  const m2 = txt.match(/[КK]\s*([12])\s*[СC]\s*(\d)/);
+  if (m2) return m2[1] === "2" ? "k2" : m2[2] === "1" ? "k1s1" : "k1s26";
+  return "";
+}
+const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? `${z.ad} — ${z.sor}` : t("zoneNone"); };
+function renderOzet(pool) {
+  const el = $("#ozet"); if (!el) return;
+  const own = firmList(true).find((f) => f.bizim)?.id || "";
+  const op = (i) => i.durum !== "kapali";
+  const fr = {};
+  for (const i of pool) { const k = i.firmaId || ""; (fr[k] ||= { a: 0, k: 0 }); op(i) ? fr[k].a++ : fr[k].k++; }
+  const frows = Object.entries(fr).map(([id, v]) => ({ id, ad: S.firms[id]?.ad || t("noFirm"), ...v })).sort((a, b) => b.a - a.a || b.k - a.k);
+  const zr = {};
+  for (const i of pool) { const k = zoneOf(i); (zr[k] ||= { a: 0, c: 0, tk: 0 }); if (op(i)) zr[k].a++; else { zr[k].c++; if (i.firmaId && i.firmaId !== own) zr[k].tk++; } }
+  const zrows = [...BOLGELER.map((z) => z.k), ""].filter((k) => zr[k]).map((k) => ({ z: k, ...zr[k] }));
+  el.innerHTML = `<details class="ozet" ${S.ozetOpen ? "open" : ""}><summary>${esc(t("ozetT"))}</summary>
+    <table class="oz"><thead><tr><th>${esc(t("firm"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
+    ${frows.map((r) => `<tr data-a="ozFirm" data-id="${esc(r.id)}" class="${S.firm === r.id ? "sel" : ""}"><td>${esc(r.ad)}</td><td class="n o">${r.a}</td><td class="n c">${r.k}</td></tr>`).join("")}</tbody></table>
+    <table class="oz"><thead><tr><th>${esc(t("ozZone"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th><th>${esc(t("ozTasClosed"))}</th></tr></thead><tbody>
+    ${zrows.map((r) => `<tr data-a="ozZone" data-id="${esc(r.z || "-")}" class="${S.zone === (r.z || "-") ? "sel" : ""}"><td>${esc(zoneName(r.z))}</td><td class="n o">${r.a}</td><td class="n c">${r.c}</td><td class="n">${r.tk}</td></tr>`).join("")}</tbody></table>
+    <p class="note">${esc(t("ozNote"))}</p></details>`;
+  el.querySelector("details").addEventListener("toggle", (e) => (S.ozetOpen = e.target.open));
+}
+const zoneOk = (i) => !S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone);
+
 function renderList() {
   const stats = $("#stats"), list = $("#list"); if (!stats || !list) return;
   const q0 = S.q.trim().toLocaleLowerCase();
   // Kutulardaki sayılar seçili kategori / firma / kaynak / aramaya göre
-  const base = S.items.filter((i) => (!S.cat || i.kategori === S.cat) && (!S.firm || i.firmaId === S.firm)
+  const pool = S.items.filter((i) => (!S.cat || i.kategori === S.cat)
+    && (!S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR"))
+    && (!q0 || [noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q0)));
+  if (S.ready) renderOzet(pool);
+  const base = S.items.filter((i) => zoneOk(i) && (!S.cat || i.kategori === S.cat) && (!S.firm || i.firmaId === S.firm)
     && (!S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR"))
     && (!q0 || [noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q0)));
   const n = (f) => base.filter(f).length;
@@ -251,6 +298,7 @@ function renderList() {
     if (S.filt === "gec" ? !isLate(i) : S.filt && i.durum !== S.filt) return false;
     if (S.cat && i.kategori !== S.cat) return false;
     if (S.firm && i.firmaId !== S.firm) return false;
+    if (!zoneOk(i)) return false;
     if (S.src && (S.src === "LSR" ? i.kaynak !== "LSR" : i.kaynak === "LSR")) return false;
     if (q && ![noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q)) return false;
     return true;
@@ -301,6 +349,7 @@ function openForm(item) {
       <label>${esc(t("kat"))}<input id="fKat" list="dlKat" placeholder="${esc(t("phKat"))}" value="${esc(item?.kat || "")}"></label>
       <label>${esc(t("aks"))}<input id="fAks" placeholder="${esc(t("phAks"))}" value="${esc(item?.aks || "")}"></label>
     </div>
+    <label>${esc(t("ozZone"))}<select id="fBolge"><option value="">${esc(t("zoneAuto"))}</option>${BOLGELER.map((z) => `<option value="${z.k}">${esc(z.ad + " — " + z.sor)}</option>`).join("")}</select></label>
     <label>${esc(t("cat"))}<select id="fKategori">${KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join("")}</select></label>
     <div><div class="lbl">${esc(t("sev"))}</div><div class="seg" id="fOnem"></div></div>
     <label>${esc(t("desc"))}<textarea id="fAciklama" placeholder="${esc(t("phDesc"))}">${esc(item?.aciklama || "")}</textarea></label>
@@ -317,6 +366,7 @@ function openForm(item) {
   </div>`);
   $("#sheet").dataset.kind = "form";
   $("#fKategori").value = item?.kategori || KATEGORI[0];
+  $("#fBolge").value = item?.bolge || "";
   $("#fFirma").value = item?.firmaId || "";
   drawOnem(); drawFormPhotos();
 }
@@ -343,7 +393,7 @@ async function saveForm() {
   const firmaId = $("#fFirma").value;
   const now = new Date().toISOString();
   const body = {
-    baslik, blok: $("#fBlok").value.trim(), kat: $("#fKat").value.trim(), aks: $("#fAks").value.trim(),
+    baslik, bolge: $("#fBolge").value, blok: $("#fBlok").value.trim(), kat: $("#fKat").value.trim(), aks: $("#fAks").value.trim(),
     kategori: $("#fKategori").value, onem: F.onem, aciklama: $("#fAciklama").value.trim(), normatif: $("#fNorm").value.trim(), onlem: $("#fOnlem").value.trim(),
     firmaId, firmaAd: S.firms[firmaId]?.ad || "", termin: $("#fTermin").value,
     fotolar: F.photos.map((p) => ({ id: p.id, th: p.th })), guncelleme: now,
@@ -414,6 +464,7 @@ function renderDet() {
       ${i.kaynak === "LSR" ? `<dt>${esc(t("kaynak"))}</dt><dd><b>${esc(t("lsrRef", [i.disNo || "—", fmt(i.disTarih)]))}</b>${i.disTur ? " · " + esc(i.disTur) : ""}</dd>` : ""}
       <dt>${esc(t("durum"))}</dt><dd><b>${esc(durN(i.durum))}</b>${isLate(i) ? ` · <span class="late-t">${esc(t("terminGecti"))}</span>` : ""}</dd>
       <dt>${esc(t("yer"))}</dt><dd>${esc(yer(i))}</dd>
+      ${st ? `<dt>${esc(t("ozZone"))}</dt><dd>${esc(zoneName(zoneOf(i)))}</dd>` : ""}
       <dt>${esc(t("cat"))}</dt><dd>${esc(catN(i.kategori))}</dd>
       <dt>${esc(t("sev"))}</dt><dd><span class="tag sev-${esc(i.onem)}">${esc(sevN(i.onem))}</span></dd>
       <dt>${esc(t("resp"))}</dt><dd>${esc(i.firmaAd || "—")}</dd>
@@ -1016,6 +1067,8 @@ const A = {
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   lsrAkt: () => openLsrAkt(),
+  ozFirm: (el) => { S.firm = S.firm === el.dataset.id ? "" : el.dataset.id; renderSelects(); renderList(); },
+  ozZone: (el) => { S.zone = S.zone === el.dataset.id ? "" : el.dataset.id; renderList(); },
   async delPh(el) {
     const i = S.items.find((x) => x._id === curId); if (!i) return;
     if (!el.dataset.sure) { el.dataset.sure = "1"; el.textContent = t("delSure"); return; }
