@@ -482,8 +482,9 @@ function renderDet() {
     if (tas && i.durum === "acik") return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
     if (!st) return "";
     if (D.mode === "close") return fixBlock("doClose", t("closeSave"));
-    return `${i.durum === "acik" ? `<button class="ok wide" type="button" data-a="mode2" data-m="close">${esc(t("closeDirect"))}</button><p class="note">${esc(t("closeDirectNote"))}</p>` : ""}<div><div class="lbl">${esc(t("changeStatus"))}</div>
-      ${i.durum === "kontrol" ? `<div class="pdfrow"><button class="ok" type="button" data-a="mode2" data-m="close">${esc(t("approve"))}</button><button type="button" data-a="setDur" data-d="acik">${esc(t("reject"))}</button></div>`
+    return `${i.durum === "acik" ? (i.kaynak === "LSR" ? `<button class="ok wide" type="button" data-a="lsrAkt">${esc(t("lsrDirect"))}</button><p class="note">${esc(t("lsrDirectNote"))}</p>` : `<button class="ok wide" type="button" data-a="mode2" data-m="close">${esc(t("closeDirect"))}</button><p class="note">${esc(t("closeDirectNote"))}</p>`) : ""}
+      ${i.durum === "kontrol" && i.kaynak === "LSR" && i.lsrAkt?.t ? `<div class="pendbox">${esc(t("lsrWait", fmt(i.lsrAkt.tarih)))}</div>` : ""}<div><div class="lbl">${esc(t("changeStatus"))}</div>
+      ${i.durum === "kontrol" ? `<div class="pdfrow"><button class="ok" type="button" ${i.kaynak === "LSR" && !i.lsrAkt?.t ? `data-a="lsrAkt"` : `data-a="mode2" data-m="close"`}>${esc(i.kaynak === "LSR" && i.lsrAkt?.t ? t("lsrAccepted") : t("approve"))}</button><button type="button" data-a="setDur" data-d="acik">${esc(t("reject"))}</button></div>`
         : `<div class="seg">${DURUMLAR.map((k) => `<button type="button" data-a="setDur" data-d="${k}" aria-pressed="${i.durum === k}">${esc(durN(k))}</button>`).join("")}</div>`}
       <label class="mt">${esc(t("statusNote"))}<input id="dNote" placeholder="${esc(t("phStatusNote"))}"></label></div>`;
   })();
@@ -718,7 +719,8 @@ async function lsrGo(btn) {
       const b = writeBatch(db);
       for (const p of LA.photos) { b.set(doc(db, "ncr", i._id, "foto", p.id), { d: p.full, tur: "kapanis", t: now }); fullCache.set(p.id, p.full); }
       const patch = { kapanisFoto: [...(i.kapanisFoto || []), ...newPh], guncelleme: now };
-      if (!isClosed) Object.assign(patch, { durum: "kapali", kapanis: aktTarih + "T" + now.slice(11), kapanisNot: notes || i.kapanisNot || "", gecmis: [...(i.gecmis || []), { t: now, k: "close", u: S.profile.ad || "", n: notes }] });
+      // Akt hazırlanınca kayıt kapanmaz: ЛСР kabul edene kadar "Kontrol bekliyor"da kalır
+      if (!isClosed) Object.assign(patch, { durum: "kontrol", ...(notes ? { duzeltmeNot: notes } : {}), gecmis: [...(i.gecmis || []), { t: now, k: "status", d: "kontrol", u: S.profile.ad || "", n: "Акт об устранении сформирован, направлен в ЛСР" + (notes ? ": " + notes : "") }] });
       b.update(doc(db, "ncr", i._id), patch);
       commitSoft(b.commit());
       i.kapanisFoto = patch.kapanisFoto;
@@ -1129,7 +1131,7 @@ const A = {
     const i = S.items.find((x) => x._id === curId); if (!i) return;
     const note = $("#dText").value.trim();
     await writeStatus(i, { durum: "kapali", kapanis: new Date().toISOString(), kapanisNot: note, kapanisFoto: [...(i.kapanisFoto || []), ...D.photos.map((p) => ({ id: p.id, th: p.th }))] }, { k: "close", n: note }, D.photos, "kapanis");
-    if (i.kaynak === "LSR") openLsrAkt();
+    if (i.kaynak === "LSR" && !i.lsrAkt?.t) openLsrAkt();
   },
   async setDur(el) {
     const i = S.items.find((x) => x._id === curId); if (!i) return;
