@@ -700,6 +700,24 @@ async function lsrImport(input) {
     for (const file of files) {
       log(`${file.name} …`);
       const data = JSON.parse(await file.text());
+      if (data.tur === "LSR-ek") {
+        // mevcut kayıtlara eksik fotoğrafları ekle
+        for (const r of data.kayitlar) {
+          const ref = doc(db, "ncr", r.id), snap = await getDoc(ref);
+          if (!snap.exists()) { skipped++; continue; }
+          const cur = snap.data().fotolar || [], have = new Set(cur.map((p) => p.id));
+          const yeni = (r.fotolar || []).filter((p) => !have.has(p.id));
+          if (!yeni.length) { skipped++; continue; }
+          let b = writeBatch(db), sz = 0;
+          for (const f of (data.fotolar[r.id] || []).filter((f) => !have.has(f.id))) {
+            if (sz && sz + f.d.length > 7e6) { await b.commit(); b = writeBatch(db); sz = 0; }
+            b.set(doc(db, "ncr", r.id, "foto", f.id), { d: f.d, tur: f.tur, t: new Date().toISOString() }); sz += f.d.length;
+          }
+          b.update(ref, { fotolar: [...cur, ...yeni] });
+          await b.commit(); added++;
+        }
+        continue;
+      }
       if (data.tur !== "LSR-ice-aktar") { log(t("impBad")); continue; }
       for (const ad of [...new Set(data.kayitlar.map((r) => r.firmaAd).filter(Boolean))]) {
         if (!findFirm(ad)) {
