@@ -182,3 +182,4 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .oz td.n{text-align:right;font-variant-numeric:tabular-nums;width:56px;font-weight:700}
 .oz td.o{color:var(--red)} .oz td.c{color:var(--green)}
 .oz tr.sel td{background:rgba(47,93,124,.14)}
+.ozet .ozh{font-weight:700}
