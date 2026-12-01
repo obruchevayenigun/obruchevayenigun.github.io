@@ -237,7 +237,12 @@ const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f }
 
 function renderList() {
   const stats = $("#stats"), list = $("#list"); if (!stats || !list) return;
-  const n = (f) => S.items.filter(f).length;
+  const q0 = S.q.trim().toLocaleLowerCase();
+  // Kutulardaki sayılar seçili kategori / firma / kaynak / aramaya göre
+  const base = S.items.filter((i) => (!S.cat || i.kategori === S.cat) && (!S.firm || i.firmaId === S.firm)
+    && (!S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR"))
+    && (!q0 || [noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q0)));
+  const n = (f) => base.filter(f).length;
   const tiles = [["acik", "open", n((i) => i.durum === "acik")], ["kontrol", "check", n((i) => i.durum === "kontrol")], ["gec", "late", n(isLate)], ["kapali", "closed", n((i) => i.durum === "kapali")]];
   stats.innerHTML = tiles.map(([f, cls, v]) => `<button class="stat ${cls}" type="button" data-a="filt" data-f="${f}" aria-pressed="${S.filt === f}"><b>${S.ready ? v : "–"}</b><span>${esc(t("st_" + f))}</span></button>`).join("");
   const q = S.q.trim().toLocaleLowerCase();
