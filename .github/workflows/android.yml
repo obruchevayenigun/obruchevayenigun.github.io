@@ -3,7 +3,7 @@ name: Android APK + iPhone web
 on:
   push:
     branches: [main]
-    paths-ignore: ["bildirim/**", ".github/workflows/bildirim.yml", ".github/workflows/kurallar.yml", ".github/workflows/firma.yml", "firestore.rules"]
+    paths-ignore: ["bildirim/**", ".github/workflows/bildirim.yml", ".github/workflows/kurallar.yml", ".github/workflows/firma.yml", ".github/workflows/kontrol.yml", "firestore.rules"]
   workflow_dispatch: {}
 
 permissions:
