@@ -390,7 +390,7 @@ function renderDet() {
   if (!i) { s.classList.remove("on"); return; }
   const st = isStaff(), tas = S.profile.rol === "taseron";
   trUsed = false;
-  const imgs = (arr, sec) => (arr || []).map((p) => `<div class="big"><img data-full="${esc(p.id)}" data-sec="${sec}" src="${esc(p.th)}" alt=""></div>`).join("");
+  const imgs = (arr, sec) => (arr || []).map((p) => `<div class="big"><img data-full="${esc(p.id)}" data-sec="${sec}" src="${esc(p.th)}" alt="">${st && sec !== "f" ? `<button type="button" class="phdel" data-a="delPh" data-sec="${sec}" data-id="${esc(p.id)}">${esc(t("delPhoto"))}</button>` : ""}</div>`).join("");
   const action = (() => {
     if (tas && i.durum === "acik") return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
     if (!st) return "";
@@ -993,6 +993,15 @@ const A = {
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   lsrAkt: () => openLsrAkt(),
+  async delPh(el) {
+    const i = S.items.find((x) => x._id === curId); if (!i) return;
+    if (!el.dataset.sure) { el.dataset.sure = "1"; el.textContent = t("delSure"); return; }
+    const key = el.dataset.sec === "d" ? "duzeltmeFoto" : "kapanisFoto", id = el.dataset.id;
+    const b = writeBatch(db);
+    b.delete(doc(db, "ncr", i._id, "foto", id));
+    b.update(doc(db, "ncr", i._id), { [key]: (i[key] || []).filter((p) => p.id !== id), guncelleme: new Date().toISOString() });
+    await commitSoft(b.commit()); toast(t("deleted"));
+  },
   async addLa() { if (!LA) return; if (LA.photos.length >= 8) { toast(t("maxPhotos")); return; } LA.photos.push(...(await newPhotos()).slice(0, 8 - LA.photos.length)); drawLaPhotos(); },
   rmLa: (el) => { if (!LA) return; LA.photos.splice(+el.dataset.k, 1); drawLaPhotos(); },
   lsrGo: (el) => lsrGo(el),
