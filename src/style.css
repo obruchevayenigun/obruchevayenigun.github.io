@@ -189,3 +189,7 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .dlt{font-weight:700;font-size:18px}.dlf{font-size:13px;color:var(--mute);overflow-wrap:anywhere}
 .dlb{display:grid;gap:8px}.dlb button{min-height:48px;font-size:16px}.dlmsg{font-size:14px;color:var(--green)}
 .aktrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding:8px 0}.aktrow small{color:var(--mute)}.aktrow button{min-height:40px;padding:0 14px}
+.pg.la.ba .bah{display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:center;font-weight:700;font-size:.95em}
+.pg.la.ba .bar{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:12px;min-height:0}
+.pg.la.ba .bar figure{border:1px solid #bbb;padding:4px;overflow:hidden}
+.pg.la.ba .bar figure img{max-height:440px}

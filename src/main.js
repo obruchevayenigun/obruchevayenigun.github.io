@@ -671,7 +671,8 @@ function openLsrAkt() {
       <label>${esc(t("lsrNot"))}<input data-la-n="${k}" placeholder="${esc(t("lsrNotPh"))}"></label></div></div>`).join("")}
     <p class="note mt">${esc(t("lsrPhotos", nPh))}</p>
     <div class="lbl">${esc(t("lsrAddPh"))}</div><div class="photos" id="laPhotos"></div>
-    <label class="check"><input type="checkbox" id="laBefore"> ${esc(t("lsrBefore"))}</label>
+    <label>${esc(t("lsrMer"))}<textarea id="laMer" rows="3" placeholder="${esc(t("lsrMerPh"))}">${esc(i.onlem || "")}</textarea></label>
+    <label class="check"><input type="checkbox" id="laBefore" checked> ${esc(t("lsrBefore"))}</label>
     <div class="sigbox">
       <div class="lbl">${esc(t("lsrSigner"))}</div>
       <label>${esc(t("adSoyad"))}<input id="laFio" value="${esc(sg.fio)}"></label>
@@ -719,9 +720,12 @@ async function lsrGo(btn) {
       i.kapanisFoto = patch.kapanisFoto;
     }
     const after = [...(i.duzeltmeFoto || []), ...(i.kapanisFoto || []).filter((p) => !String(p.id).startsWith("lsr"))];
-    const list = [...(before ? (i.fotolar || []).filter((p) => !String(p.id).includes("p1")).slice(0, 4) : []), ...after];
-    const photos = (await Promise.all(list.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
-    const b64 = await makeLsrAkt({ i, ayar: S.ayar, fmt, rows, aktTarih, signer, sig, photos });
+    const bl = before ? (i.fotolar || []).filter((p) => !/^lsr\d+[pe]1$/.test(String(p.id))).slice(0, 6) : [];
+    const load = async (arr) => (await Promise.all(arr.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
+    const photos = await load(after), oncesi = await load(bl);
+    const mer = ($("#laMer")?.value || "").trim();
+    if (mer && mer !== (i.onlem || "")) commitSoft(updateDoc(doc(db, "ncr", i._id), { onlem: mer }));
+    const b64 = await makeLsrAkt({ i, ayar: S.ayar, fmt, rows, aktTarih, signer, sig, photos, oncesi, mer });
     const name = `Акт об устранении нарушений по предписанию №${String(i.disNo || noStr(i)).replace(/[\\/:*?"<>|]/g, "-")} от ${fmt(i.disTarih)}.pdf`;
     await saveAndShare(name, b64, "application/pdf");
     // PDF'i kayda sakla (900 KB'lık parçalar), sonra listeden tekrar açılabilsin
@@ -808,6 +812,19 @@ async function lsrImport(input) {
     for (const file of files) {
       log(`${file.name} …`);
       const data = JSON.parse(await file.text());
+      if (data.tur === "LSR-alan") {
+        // mevcut kayıtlarda boş alanları doldur (ör. мероприятие)
+        const izin = ["onlem"];
+        for (const r of data.kayitlar) {
+          const ref = doc(db, "ncr", r.id), snap = await getDoc(ref);
+          if (!snap.exists()) { skipped++; continue; }
+          const cur = snap.data(), up = {};
+          for (const [k, v] of Object.entries(r.alan || {})) if (izin.includes(k) && v && !cur[k]) up[k] = v;
+          if (!Object.keys(up).length) { skipped++; continue; }
+          await updateDoc(ref, up); added++;
+        }
+        continue;
+      }
       if (data.tur === "LSR-ek") {
         // mevcut kayıtlara eksik fotoğrafları ekle
         for (const r of data.kayitlar) {

@@ -22,7 +22,7 @@ export function splitItems(text) {
   return (numbered ? parts.map((p) => p.replace(/^\d{1,2}\.\s+/, "")) : [s.replace(/^1\.\s+/, "")]).filter(Boolean);
 }
 
-function html({ i, ayar, fmt, rows, aktTarih, signer, sig, photos }) {
+function html({ i, ayar, fmt, rows, aktTarih, signer, sig, photos, oncesi = [], mer = "" }) {
   const v = (k) => esc(lsrVal(ayar, k));
   const no = esc(i.disNo || ""), dt = esc(fmt(i.disTarih));
   const img = (src) => (src && src.startsWith("data:image/") ? `<img class="si" src="${esc(src)}" alt="">` : "");
@@ -34,18 +34,28 @@ function html({ i, ayar, fmt, rows, aktTarih, signer, sig, photos }) {
   <p>Строительный контроль:<br><b>${v("lsrSk")}</b></p>
   <p>Генеральный подрядчик<br><b>${v("lsrGp")}</b></p>
   <table class="lt"><thead><tr><th style="width:52%">Нарушение:</th><th>Срок устранения по предписанию</th><th>Дата устранения предписания</th><th>Примечания</th></tr></thead>
-  <tbody>${rows.map((r, k) => `<tr><td>${rows.length > 1 ? k + 1 + ". " : ""}${esc(r.text)}</td><td class="c">${esc(fmt(i.termin))}</td><td class="c">${esc(fmt(r.tarih))}</td><td class="c">${esc(r.not)}</td></tr>`).join("")}</tbody></table>
-  <p class="mt2">Приложение:<br>Фотофиксация об устранении выявленных недостатков и дефектов${photos.length ? ` (${photos.length} фото)` : ""}.</p>
+  <tbody>${rows.map((r, k) => `<tr><td>${rows.length > 1 ? k + 1 + ". " : ""}${esc(r.text)}</td><td class="c">${esc(fmt(i.termin))}</td><td class="c">${esc(fmt(r.tarih))}</td><td class="c">${esc(r.not)}</td></tr>`).join("")}
+  ${mer ? `<tr><td colspan="4"><b>Мероприятие по устранению (по предписанию):</b> ${esc(mer)}</td></tr>` : ""}</tbody></table>
+  <p class="mt2">Приложение:<br>Фотофиксация об устранении выявленных недостатков и дефектов${photos.length ? ` (${photos.length} фото)` : ""}${oncesi.length ? " — «до» и «после» устранения" : ""}.</p>
   <p class="mt2">Подписи<br><b>Технический заказчик</b></p>
   <div class="sgr"><div>${v("lsrSk")}<br>${v("lsrSkGorev")}</div><div class="sl"></div><div class="fio">${v("lsrSkFio")}</div></div>
   <p class="mt2"><b>Генеральный подрядчик</b></p>
   <div class="sgr"><div>${v("lsrGp")}<br>${esc(signer.gorev || "")}</div><div class="sl">${img(sig)}</div><div class="fio">${esc(signer.fio || "")}</div></div>
   <div class="ad">${esc(fmt(aktTarih))}</div>
   </div>`;
-  // Fotoğraf sayfaları: sayfa başına 2 fotoğraf
-  for (let k = 0; k < photos.length; k += 2) {
-    h += `<div class="pg la ph2"><div class="phh">Фотофиксация об устранении · Предписание №${no} от ${dt}</div>
-      ${photos.slice(k, k + 2).map((p, j) => `<figure><img src="${esc(p)}" alt=""><figcaption>Фото ${k + j + 1}</figcaption></figure>`).join("")}</div>`;
+  const cap = `Предписание №${no} от ${dt}`;
+  if (oncesi.length) {
+    // önce / sonra: solda предписание sayfası, sağda düzeltilmiş hâl; sayfa başına 2 satır
+    const n = Math.max(oncesi.length, photos.length);
+    for (let k = 0; k < n; k += 2) {
+      h += `<div class="pg la ph2 ba"><div class="phh">Фотофиксация · ${cap}</div><div class="bah"><span>До устранения (из предписания)</span><span>После устранения</span></div>
+        ${[k, k + 1].filter((j) => j < n).map((j) => `<div class="bar"><figure>${oncesi[j] ? `<img src="${esc(oncesi[j])}" alt="">` : ""}</figure><figure>${photos[j] ? `<img src="${esc(photos[j])}" alt=""><figcaption>Фото ${j + 1}</figcaption>` : ""}</figure></div>`).join("")}</div>`;
+    }
+  } else {
+    for (let k = 0; k < photos.length; k += 2) {
+      h += `<div class="pg la ph2"><div class="phh">Фотофиксация об устранении · ${cap}</div>
+        ${photos.slice(k, k + 2).map((p, j) => `<figure><img src="${esc(p)}" alt=""><figcaption>Фото ${k + j + 1}</figcaption></figure>`).join("")}</div>`;
+    }
   }
   return h;
 }
