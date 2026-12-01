@@ -673,6 +673,7 @@ function openLsrAkt() {
     <div class="lbl">${esc(t("lsrAddPh"))}</div><div class="photos" id="laPhotos"></div>
     <label>${esc(t("lsrMer"))}<textarea id="laMer" rows="3" placeholder="${esc(t("lsrMerPh"))}">${esc(i.onlem || "")}</textarea></label>
     <label class="check"><input type="checkbox" id="laBefore" checked> ${esc(t("lsrBefore"))}</label>
+    ${(i.fotolar || []).length ? `<div class="note">${esc(t("lsrBeforePick"))}</div><div class="bpick">${(i.fotolar || []).map((p) => `<label><input type="checkbox" data-bp="${esc(p.id)}" ${/^lsr\d+[pe]1$/.test(String(p.id)) ? "" : "checked"}><img src="${esc(p.th)}" alt=""></label>`).join("")}</div>` : ""}
     <div class="sigbox">
       <div class="lbl">${esc(t("lsrSigner"))}</div>
       <label>${esc(t("adSoyad"))}<input id="laFio" value="${esc(sg.fio)}"></label>
@@ -723,7 +724,8 @@ async function lsrGo(btn) {
       i.kapanisFoto = patch.kapanisFoto;
     }
     const after = [...(i.duzeltmeFoto || []), ...(i.kapanisFoto || []).filter((p) => !String(p.id).startsWith("lsr"))];
-    const bl = before ? (i.fotolar || []).filter((p) => !/^lsr\d+[pe]1$/.test(String(p.id))).slice(0, 6) : [];
+    const sec = new Set([...document.querySelectorAll("[data-bp]:checked")].map((x) => x.dataset.bp));
+    const bl = before ? (i.fotolar || []).filter((p) => sec.has(p.id)).slice(0, 8) : [];
     const load = async (arr) => (await Promise.all(arr.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
     const uniq = (arr) => arr.filter((d, k) => arr.indexOf(d) === k);
     const photos = uniq(await load(after)), oncesi = await load(bl);
