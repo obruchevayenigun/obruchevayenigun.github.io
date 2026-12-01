@@ -258,6 +258,7 @@ function zoneOf(i) {
   return "";
 }
 const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? `${z.ad} — ${z.sor}` : t("zoneNone"); };
+const ozetOpen = () => { try { return localStorage.getItem("uy-ozet") !== "0"; } catch { return true; } };
 function renderOzet(pool) {
   const el = $("#ozet"); if (!el) return;
   const own = firmList(true).find((f) => f.bizim)?.id || "";
@@ -268,13 +269,13 @@ function renderOzet(pool) {
   const zr = {};
   for (const i of pool) { const k = zoneOf(i); (zr[k] ||= { a: 0, c: 0, tk: 0 }); if (op(i)) zr[k].a++; else { zr[k].c++; if (i.firmaId && i.firmaId !== own) zr[k].tk++; } }
   const zrows = [...BOLGELER.map((z) => z.k), ""].filter((k) => zr[k]).map((k) => ({ z: k, ...zr[k] }));
-  el.innerHTML = `<details class="ozet" ${S.ozetOpen ? "open" : ""}><summary>${esc(t("ozetT"))}</summary>
+  el.innerHTML = `<details class="ozet" ${ozetOpen() ? "open" : ""}><summary>${esc(t("ozetT"))}</summary>
     <table class="oz"><thead><tr><th>${esc(t("firm"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
     ${frows.map((r) => `<tr data-a="ozFirm" data-id="${esc(r.id)}" class="${S.firm === r.id ? "sel" : ""}"><td>${esc(r.ad)}</td><td class="n o">${r.a}</td><td class="n c">${r.k}</td></tr>`).join("")}</tbody></table>
     <table class="oz"><thead><tr><th>${esc(t("ozZone"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th><th>${esc(t("ozTasClosed"))}</th></tr></thead><tbody>
     ${zrows.map((r) => `<tr data-a="ozZone" data-id="${esc(r.z || "-")}" class="${S.zone === (r.z || "-") ? "sel" : ""}"><td>${esc(zoneName(r.z))}</td><td class="n o">${r.a}</td><td class="n c">${r.c}</td><td class="n">${r.tk}</td></tr>`).join("")}</tbody></table>
     <p class="note">${esc(t("ozNote"))}</p></details>`;
-  el.querySelector("details").addEventListener("toggle", (e) => (S.ozetOpen = e.target.open));
+  el.querySelector("details").addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozet", e.target.open ? "1" : "0"); } catch {} });
 }
 const zoneOk = (i) => !S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone);
 
