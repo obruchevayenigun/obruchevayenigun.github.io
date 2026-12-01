@@ -95,6 +95,11 @@ service cloud.firestore {
               && request.resource.data.d is string && request.resource.data.d.size() < 900000);
         allow delete: if isStaff();
       }
+      // Hazırlanan LSR устранение aktları (PDF parçalar hâlinde)
+      match /akt/{pid} {
+        allow read, delete: if isStaff();
+        allow create: if isStaff() && request.resource.data.d is string && request.resource.data.d.size() < 900000;
+      }
     }
   }
 }

@@ -509,7 +509,8 @@ function renderDet() {
       ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(tr(i.duzeltmeNot))}</dd>` : ""}
       ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(tr(i.kapanisNot))}</dd>` : ""}
     </dl>
-    ${st && i.kaynak === "LSR" ? `<div class="lsrbox"><div class="lbl">${esc(t("lsrAktT"))}</div><p class="note">${esc(i.lsrAkt?.t ? t("lsrAktDone", fmtDT(i.lsrAkt.t)) : i.durum === "kapali" ? t("lsrAktReady") : t("lsrAktNote"))}</p><button class="primary wide" type="button" data-a="lsrAkt">${esc(t("lsrAktBtn"))}</button></div>` : ""}
+    ${st && i.kaynak === "LSR" ? `<div class="lsrbox"><div class="lbl">${esc(t("lsrAktT"))}</div><p class="note">${esc(i.lsrAkt?.t ? t("lsrAktDone", fmtDT(i.lsrAkt.t)) : i.durum === "kapali" ? t("lsrAktReady") : t("lsrAktNote"))}</p><button class="primary wide" type="button" data-a="lsrAkt">${esc(t("lsrAktBtn"))}</button>
+      ${(i.lsrAktlar || []).length ? `<div class="lbl mt">${esc(t("aktList"))}</div>${i.lsrAktlar.slice().reverse().map((a) => `<div class="aktrow"><span>${esc(fmt(a.tarih))} · ${esc(a.u || "")}<br><small>${esc(t("aktMade"))} ${esc(fmtDT(a.t))}</small></span><button type="button" class="blue" data-a="aktOpen" data-id="${esc(a.id)}">${esc(t("aktOpen"))}</button></div>`).join("")}` : ""}</div>` : ""}
     ${st || tas ? `<div class="pdfbox"><div class="lbl">${esc(t(tas ? "pdfTitleTas" : "pdfTitle"))}</div><p class="note">${esc(t(tas ? "pdfNoteTas" : "pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
     ${isAutoTr() && (trUsed || D.orig) ? `<div class="trnote">${esc(D.orig ? t("origShown") : t("autoTr"))} · <button type="button" class="link" data-a="trToggle">${esc(D.orig ? t("showTr") : t("showOrig"))}</button></div>` : ""}
     ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
@@ -718,7 +719,21 @@ async function lsrGo(btn) {
     const b64 = await makeLsrAkt({ i, ayar: S.ayar, fmt, rows, aktTarih, signer, sig, photos });
     const name = `Акт об устранении нарушений по предписанию №${String(i.disNo || noStr(i)).replace(/[\\/:*?"<>|]/g, "-")} от ${fmt(i.disTarih)}.pdf`;
     await saveAndShare(name, b64, "application/pdf");
-    commitSoft(updateDoc(doc(db, "ncr", i._id), { lsrAkt: { t: new Date().toISOString(), tarih: aktTarih, u: S.profile.ad || "" } }));
+    // PDF'i kayda sakla (900 KB'lık parçalar), sonra listeden tekrar açılabilsin
+    const aid = "a" + Date.now().toString(36), CH = 850000, parts = Math.ceil(b64.length / CH);
+    const meta = { id: aid, t: new Date().toISOString(), tarih: aktTarih, u: S.profile.ad || "", ad: name, n: parts };
+    (async () => {
+      try {
+        let b = writeBatch(db), sz = 0;
+        for (let k = 0; k < parts; k++) {
+          const d = b64.slice(k * CH, (k + 1) * CH);
+          if (sz && sz + d.length > 7e6) { await b.commit(); b = writeBatch(db); sz = 0; }
+          b.set(doc(db, "ncr", i._id, "akt", `${aid}_${k}`), { d }); sz += d.length;
+        }
+        b.update(doc(db, "ncr", i._id), { lsrAkt: { t: meta.t, tarih: aktTarih, u: meta.u }, lsrAktlar: [...(i.lsrAktlar || []), meta] });
+        await commitSoft(b.commit());
+      } catch (e) { console.warn("akt kaydı", e); toast(t("aktSaveErr")); }
+    })();
     closeSheet("sheet2"); SIG = null; LA = null;
   } catch (e) { console.error(e); toast(t("pdfErr")); }
   btn.disabled = false; btn.textContent = old;
@@ -1099,6 +1114,17 @@ const A = {
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   lsrAkt: () => openLsrAkt(),
+  async aktOpen(el) {
+    const i = S.items.find((x) => x._id === curId); const a = (i?.lsrAktlar || []).find((x) => x.id === el.dataset.id); if (!a) return;
+    if (!navigator.onLine) { toast(t("needOnline")); return; }
+    const old = el.textContent; el.disabled = true; el.textContent = t("prep");
+    try {
+      const parts = await Promise.all(Array.from({ length: a.n }, (_, k) => getDoc(doc(db, "ncr", i._id, "akt", `${a.id}_${k}`))));
+      if (parts.some((p) => !p.exists())) throw new Error("eksik");
+      await saveAndShare(a.ad, parts.map((p) => p.data().d).join(""), "application/pdf");
+    } catch (e) { console.error(e); toast(t("aktLoadErr")); }
+    el.disabled = false; el.textContent = old;
+  },
   ozFirm: (el) => { S.firm = S.firm === el.dataset.id ? "" : el.dataset.id; renderSelects(); renderList(); },
   ozBina: (el) => { S.bina = S.bina === el.dataset.id ? "" : el.dataset.id; renderSelects(); renderList(); },
   ozZone: (el) => { S.zone = S.zone === el.dataset.id ? "" : el.dataset.id; renderList(); },
