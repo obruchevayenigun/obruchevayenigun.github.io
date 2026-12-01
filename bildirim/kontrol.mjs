@@ -26,3 +26,7 @@ const nos = lsr.map((n) => n.no).sort((a, b) => a - b);
 console.log(`UY numaraları: ${nos[0]}–${nos[nos.length - 1]}, numarasız: ${lsr.filter((n) => !n.no).length}, tekrar eden: ${nos.length - new Set(nos).size}`);
 const cnt = (await db.doc("config/counter").get()).data();
 console.log("Sayaç:", cnt?.n);
+const fotosuz = lsr.filter((n) => !(n.fotolar || []).length).sort((a, b) => (a.satir || 0) - (b.satir || 0));
+console.log(`Fotoğrafsız LSR: ${fotosuz.length}`);
+const by = {}; for (const n of fotosuz) { const y = String(n.disTarih || "").slice(0, 4) || "?"; (by[y] ||= []).push(`${n.disNo}(${n.durum === "kapali" ? "K" : "A"})`); }
+for (const [y, l] of Object.entries(by)) console.log(y, l.length, l.join(" "));
