@@ -239,7 +239,7 @@ const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f }
 /* ---------- bölgeler ve sorumlular (Енигюн) ---------- */
 const BOLGELER = [
   { k: "k1s1", ad: "К1 С1", sor: "İrfan Seyhan" },
-  { k: "k1s26", ad: "К1 С2–6 · кровли / изоляция", sor: "Ferdi Kürt" },
+  { k: "k1s26", ad: "К1 С2–6 · кровли / изоляция", sor: "Ferdi Kurt" },
   { k: "park", ad: "Паркинг", sor: "Kadir Kudu" },
   { k: "k2", ad: "К2 С1–5", sor: "Polat" },
 ];
