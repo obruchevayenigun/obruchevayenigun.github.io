@@ -707,6 +707,9 @@ async function lsrGo(btn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = t("prep");
   try {
     // yeni fotoğrafları kayda yaz; kapalı değilse kaydı da kapat
+    // aynı fotoğraf ikinci kez seçildiyse ekleme
+    const haveTh = new Set([...(i.kapanisFoto || []), ...(i.duzeltmeFoto || [])].map((p) => p.th));
+    LA.photos = LA.photos.filter((p, k, arr) => !haveTh.has(p.th) && arr.findIndex((x) => x.th === p.th) === k);
     const newPh = LA.photos.map((p) => ({ id: p.id, th: p.th }));
     if (newPh.length || !isClosed) {
       const now = new Date().toISOString();
@@ -722,7 +725,8 @@ async function lsrGo(btn) {
     const after = [...(i.duzeltmeFoto || []), ...(i.kapanisFoto || []).filter((p) => !String(p.id).startsWith("lsr"))];
     const bl = before ? (i.fotolar || []).filter((p) => !/^lsr\d+[pe]1$/.test(String(p.id))).slice(0, 6) : [];
     const load = async (arr) => (await Promise.all(arr.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
-    const photos = await load(after), oncesi = await load(bl);
+    const uniq = (arr) => arr.filter((d, k) => arr.indexOf(d) === k);
+    const photos = uniq(await load(after)), oncesi = await load(bl);
     const mer = ($("#laMer")?.value || "").trim();
     if (mer && mer !== (i.onlem || "")) commitSoft(updateDoc(doc(db, "ncr", i._id), { onlem: mer }));
     const b64 = await makeLsrAkt({ i, ayar: S.ayar, fmt, rows, aktTarih, signer, sig, photos, oncesi, mer });
