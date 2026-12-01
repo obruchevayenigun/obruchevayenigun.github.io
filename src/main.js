@@ -576,6 +576,7 @@ function openLsrAkt() {
       <div class="two"><label>${esc(t("lsrFixDate"))}<input type="date" data-la-d="${k}" value="${esc(tarih)}"></label>
       <label>${esc(t("lsrNot"))}<input data-la-n="${k}" placeholder="${esc(t("lsrNotPh"))}"></label></div></div>`).join("")}
     <p class="note mt">${esc(t("lsrPhotos", nPh))}</p>
+    <div class="lbl">${esc(t("lsrAddPh"))}</div><div class="photos" id="laPhotos"></div>
     <label class="check"><input type="checkbox" id="laBefore"> ${esc(t("lsrBefore"))}</label>
     <div class="sigbox">
       <div class="lbl">${esc(t("lsrSigner"))}</div>
@@ -584,12 +585,18 @@ function openLsrAkt() {
       <canvas class="pad" id="padLa"></canvas>
       <div class="sigrow"><label class="check"><input type="checkbox" id="laSign" ${mine ? "checked" : ""}> ${esc(t("lsrSignPut"))}</label><button type="button" data-a="sigClear" data-p="la">${esc(t("clear"))}</button></div>
     </div>
-    <button class="primary wide" type="button" data-a="lsrGo">${esc(t("lsrMake"))}</button>
+    ${i.durum !== "kapali" ? `<p class="note">${esc(t("lsrWillClose"))}</p>` : ""}
+    <button class="primary wide" type="button" data-a="lsrGo">${esc(i.durum !== "kapali" ? t("lsrCloseMake") : t("lsrMake"))}</button>
   </div>`, "sheet2");
   $("#sheet2").dataset.kind = "lsr";
   SIG = { lg: "ru", pads: { la: sigPad($("#padLa")) } };
   if (mine) SIG.pads.la.load(mine);
-  LA = { items };
+  LA = { items, photos: [] };
+  drawLaPhotos();
+}
+function drawLaPhotos() {
+  const el = $("#laPhotos"); if (!el || !LA) return;
+  el.innerHTML = photoGrid(LA.photos, "rmLa") + `<button type="button" class="addph" data-a="addLa">${esc(t("addPhoto"))}</button>`;
 }
 async function lsrGo(btn) {
   const i = S.items.find((x) => x._id === curId); if (!i || !LA) return;
@@ -600,8 +607,23 @@ async function lsrGo(btn) {
   const pad = SIG?.pads.la; let sig = "";
   if ($("#laSign").checked && pad && !pad.isEmpty()) { sig = pad.data(); try { localStorage.setItem(sigKey(), sig); } catch {} }
   const before = $("#laBefore").checked;
+  const isClosed = i.durum === "kapali";
+  if (!isClosed && !LA.photos.length && !(i.duzeltmeFoto || []).length && !confirm(t("lsrNoPhoto"))) return;
   const old = btn.textContent; btn.disabled = true; btn.textContent = t("prep");
   try {
+    // yeni fotoğrafları kayda yaz; kapalı değilse kaydı da kapat
+    const newPh = LA.photos.map((p) => ({ id: p.id, th: p.th }));
+    if (newPh.length || !isClosed) {
+      const now = new Date().toISOString();
+      const notes = rows.map((r, k) => (r.not ? (rows.length > 1 ? k + 1 + ". " : "") + r.not : "")).filter(Boolean).join("\n");
+      const b = writeBatch(db);
+      for (const p of LA.photos) { b.set(doc(db, "ncr", i._id, "foto", p.id), { d: p.full, tur: "kapanis", t: now }); fullCache.set(p.id, p.full); }
+      const patch = { kapanisFoto: [...(i.kapanisFoto || []), ...newPh], guncelleme: now };
+      if (!isClosed) Object.assign(patch, { durum: "kapali", kapanis: aktTarih + "T" + now.slice(11), kapanisNot: notes || i.kapanisNot || "", gecmis: [...(i.gecmis || []), { t: now, k: "close", u: S.profile.ad || "", n: notes }] });
+      b.update(doc(db, "ncr", i._id), patch);
+      commitSoft(b.commit());
+      i.kapanisFoto = patch.kapanisFoto;
+    }
     const after = [...(i.duzeltmeFoto || []), ...(i.kapanisFoto || []).filter((p) => !String(p.id).startsWith("lsr"))];
     const list = [...(before ? (i.fotolar || []).filter((p) => !String(p.id).includes("p1")).slice(0, 4) : []), ...after];
     const photos = (await Promise.all(list.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
@@ -971,6 +993,8 @@ const A = {
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   lsrAkt: () => openLsrAkt(),
+  async addLa() { if (!LA) return; if (LA.photos.length >= 8) { toast(t("maxPhotos")); return; } LA.photos.push(...(await newPhotos()).slice(0, 8 - LA.photos.length)); drawLaPhotos(); },
+  rmLa: (el) => { if (!LA) return; LA.photos.splice(+el.dataset.k, 1); drawLaPhotos(); },
   lsrGo: (el) => lsrGo(el),
   saveLsr: async () => { const o = {}; Object.keys(LSR_VARS).forEach((k) => (o[k] = $("#a_" + k).value.trim())); await commitSoft(setDoc(doc(db, "config", "ayar"), { ...S.ayar, ...o })); toast(t("saved")); },
   async del(el) {
