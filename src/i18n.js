@@ -1,6 +1,6 @@
 // Türkçe / Rusça metinler. Veritabanında kategori, önem ve durum Türkçe anahtarlarla saklanır; ekranda seçilen dile çevrilir.
-export const KATEGORI = ["Betonarme / Beton", "Donatı", "Kalıp", "Duvar / Kladka", "İSG (iş güvenliği)", "Kalite / Tolerans", "Düzen / Temizlik", "Elektrik / Mekanik", "Cephe / İnce iş", "Proje uyumsuzluğu", "Diğer"];
-export const KAT_RU = { "Betonarme / Beton": "Бетонные работы", "Donatı": "Армирование", "Kalıp": "Опалубка", "Duvar / Kladka": "Кладка", "İSG (iş güvenliği)": "Охрана труда и ТБ", "Kalite / Tolerans": "Качество / допуски", "Düzen / Temizlik": "Порядок и чистота на площадке", "Elektrik / Mekanik": "Электрика / инженерные системы", "Cephe / İnce iş": "Фасад / отделка", "Proje uyumsuzluğu": "Несоответствие проекту", "Diğer": "Прочее" };
+export const KATEGORI = ["Betonarme / Beton", "Donatı", "Kalıp", "Duvar / Kladka", "İSG (iş güvenliği)", "Kalite / Tolerans", "Düzen / Temizlik", "Elektrik / Mekanik", "Cephe / İnce iş", "İzolasyon", "Proje uyumsuzluğu", "Diğer"];
+export const KAT_RU = { "Betonarme / Beton": "Бетонные работы", "Donatı": "Армирование", "Kalıp": "Опалубка", "Duvar / Kladka": "Кладка", "İSG (iş güvenliği)": "Охрана труда и ТБ", "Kalite / Tolerans": "Качество / допуски", "Düzen / Temizlik": "Порядок и чистота на площадке", "Elektrik / Mekanik": "Электрика / инженерные системы", "Cephe / İnce iş": "Фасад / отделка", "İzolasyon": "Изоляция / гидроизоляция", "Proje uyumsuzluğu": "Несоответствие проекту", "Diğer": "Прочее" };
 export const ONEM = ["Düşük", "Orta", "Yüksek", "Kritik"];
 export const SEV_RU = { "Düşük": "Низкая", "Orta": "Средняя", "Yüksek": "Высокая", "Kritik": "Критическая" };
 export const DURUMLAR = ["acik", "kontrol", "kapali"];

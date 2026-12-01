@@ -6,5 +6,5 @@ const m = JSON.parse(process.env.ATAMA || "{}");
 for (const [id, b] of Object.entries(m)) {
   const ref = db.doc("ncr/" + id);
   if (!(await ref.get()).exists) { console.log("yok:", id); continue; }
-  await ref.update({ bolge: b }); console.log(id, "→", b);
+  await ref.update(typeof b === "string" ? { bolge: b } : b); console.log(id, "→", JSON.stringify(b));
 }
