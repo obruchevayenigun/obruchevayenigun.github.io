@@ -128,6 +128,7 @@ let subs = [], profileUnsub = null, mainStarted = "";
 const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
 const isStaff = () => ["admin", "sef"].includes(S.profile?.rol);
 const isAdmin = () => S.profile?.rol === "admin";
+const isLsr = () => S.profile?.rol === "lsr";
 
 /* ---------- kabuk ---------- */
 const app = $("#app");
@@ -478,7 +479,14 @@ function renderDet() {
   const st = isStaff(), tas = S.profile.rol === "taseron";
   trUsed = false;
   const imgs = (arr, sec) => (arr || []).map((p) => `<div class="big"><img data-full="${esc(p.id)}" data-sec="${sec}" src="${esc(p.th)}" alt="">${st && sec !== "f" ? `<button type="button" class="phdel" data-a="delPh" data-sec="${sec}" data-id="${esc(p.id)}">${esc(t("delPhoto"))}</button>` : ""}</div>`).join("");
+  const lsrU = isLsr();
   const action = (() => {
+    if (lsrU) {
+      if (i.durum !== "kontrol") return "";
+      return `<div class="lsrbox"><div class="lbl">${esc(t("lsrCheckT"))}</div><p class="note">${esc(i.lsrAkt?.t ? t("lsrCheckNote", fmt(i.lsrAkt.tarih)) : t("lsrCheckNoAkt"))}</p>
+        <label>${esc(t("statusNote"))}<input id="dNote" placeholder="${esc(t("lsrNotePh"))}"></label>
+        <div class="pdfrow"><button class="ok" type="button" data-a="lsrKabul">${esc(t("lsrKabul"))}</button><button type="button" data-a="lsrRed">${esc(t("lsrRed"))}</button></div></div>`;
+    }
     if (tas && i.durum === "acik") return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
     if (!st) return "";
     if (D.mode === "close") return fixBlock("doClose", t("closeSave"));
@@ -510,6 +518,7 @@ function renderDet() {
       ${i.duzeltmeNot ? `<dt>${esc(t("fixNote"))}</dt><dd class="pre">${esc(tr(i.duzeltmeNot))}</dd>` : ""}
       ${i.kapanisNot ? `<dt>${esc(t("closeNote"))}</dt><dd class="pre">${esc(tr(i.kapanisNot))}</dd>` : ""}
     </dl>
+    ${lsrU && (i.lsrAktlar || []).length ? `<div class="lsrbox"><div class="lbl">${esc(t("aktList"))}</div>${i.lsrAktlar.slice().reverse().map((a) => `<div class="aktrow"><span>${esc(fmt(a.tarih))} · ${esc(a.u || "")}</span><button type="button" class="blue" data-a="aktOpen" data-id="${esc(a.id)}">${esc(t("aktOpen"))}</button></div>`).join("")}</div>` : ""}
     ${st && i.kaynak === "LSR" ? `<div class="lsrbox"><div class="lbl">${esc(t("lsrAktT"))}</div><p class="note">${esc(i.lsrAkt?.t ? t("lsrAktDone", fmtDT(i.lsrAkt.t)) : i.durum === "kapali" ? t("lsrAktReady") : t("lsrAktNote"))}</p><button class="primary wide" type="button" data-a="lsrAkt">${esc(t("lsrAktBtn"))}</button>
       ${(i.lsrAktlar || []).length ? `<div class="lbl mt">${esc(t("aktList"))}</div>${i.lsrAktlar.slice().reverse().map((a) => `<div class="aktrow"><span>${esc(fmt(a.tarih))} · ${esc(a.u || "")}<br><small>${esc(t("aktMade"))} ${esc(fmtDT(a.t))}</small></span><button type="button" class="blue" data-a="aktOpen" data-id="${esc(a.id)}">${esc(t("aktOpen"))}</button></div>`).join("")}` : ""}</div>` : ""}
     ${st || tas ? `<div class="pdfbox"><div class="lbl">${esc(t(tas ? "pdfTitleTas" : "pdfTitle"))}</div><p class="note">${esc(t(tas ? "pdfNoteTas" : "pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
@@ -651,6 +660,21 @@ async function pdfGo(withSig) {
   }
   closeSheet("sheet2"); SIG = null;
   await doPdf(lg, document.querySelector(`#sheet [data-a=pdf][data-l=${lg}]`), sig);
+}
+
+/* ---------- ЛСР технадзор: kabul / ret ---------- */
+async function lsrKarar(btn, ok) {
+  const i = S.items.find((x) => x._id === curId); if (!i || i.durum !== "kontrol") return;
+  const note = ($("#dNote")?.value || "").trim();
+  if (!ok && !note) { toast(t("lsrRedNeed")); $("#dNote")?.focus(); return; }
+  if (!navigator.onLine) { toast(t("needOnline")); return; }
+  btn.disabled = true;
+  const now = new Date().toISOString(), u = S.profile.ad || "ЛСР";
+  const up = ok
+    ? { durum: "kapali", kapanis: now, kapanisNot: note || "Принято технадзором ЛСР", gecmis: [...(i.gecmis || []), { t: now, k: "close", u, n: note || "Принято технадзором ЛСР" }], guncelleme: now }
+    : { durum: "acik", gecmis: [...(i.gecmis || []), { t: now, k: "status", d: "acik", u, n: "Технадзор ЛСР отклонил: " + note }], guncelleme: now };
+  try { await updateDoc(doc(db, "ncr", i._id), up); toast(ok ? t("lsrKabulDone") : t("lsrRedDone")); }
+  catch (e) { console.error(e); toast(t("syncErr")); btn.disabled = false; }
 }
 
 /* ---------- ЛСР'ye устранение aktı ---------- */
@@ -945,7 +969,7 @@ function openUserForm(id) {
         : `<label>${esc(t("email"))}<input id="uEmail" type="email" inputmode="email"></label>
            <label>${esc(t("tempPass"))}<input id="uPass" type="text" value="${esc(rid().slice(0, 8))}"></label><p class="note">${esc(t("tempPassNote"))}</p>`}
     <label>${esc(t("gorev"))}<input id="uGorev" value="${esc(u?.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
-    <label>${esc(t("rol"))}<select id="uRol">${["sef", "taseron", "admin"].map((r) => `<option value="${r}">${esc(rolN(r))}</option>`).join("")}</select></label>
+    <label>${esc(t("rol"))}<select id="uRol">${["sef", "taseron", "lsr", "admin"].map((r) => `<option value="${r}">${esc(rolN(r))}</option>`).join("")}</select></label>
     <label id="uFirmWrap">${esc(t("firm"))}<select id="uFirma"><option value="">${esc(t("chooseFirm"))}</option>${firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
     <p class="note">${esc(t("rolesNote"))}</p>
     ${u?.basvuru && u.aktif === false ? `<div class="pendbox">${esc(t("approveNote"))}</div><button class="ok wide" type="button" data-a="approveUser" data-id="${esc(u.id)}">${esc(t("approve2"))}</button>` : ""}
@@ -990,6 +1014,7 @@ async function saveUser(id, btn, el2approve = false) {
 
 /* ---------- oturum akışı ---------- */
 function startMain() {
+  try { if (isLsr() && !localStorage.getItem("uy-lang")) setLang("ru"); } catch {}
   const key = S.user.uid + S.profile.rol + (S.profile.firmaId || "");
   if (mainStarted === key) { viewMain(); return; }
   stopSubs(); mainStarted = key; S.ready = false; S.items = [];
@@ -1004,7 +1029,7 @@ function startMain() {
     }, () => {});
   }
   subs.push(onSnapshot(doc(db, "config", "ayar"), (s) => { S.ayar = s.exists() ? s.data() : {}; }, retryMain));
-  const q = isStaff() ? collection(db, "ncr") : query(collection(db, "ncr"), where("firmaId", "==", S.profile.firmaId || "-"));
+  const q = isStaff() ? collection(db, "ncr") : isLsr() ? query(collection(db, "ncr"), where("kaynak", "==", "LSR")) : query(collection(db, "ncr"), where("firmaId", "==", S.profile.firmaId || "-"));
   subs.push(onSnapshot(q, { includeMetadataChanges: true }, (s) => {
     S.items = s.docs.map((d) => ({ ...d.data(), _id: d.id, _pending: d.metadata.hasPendingWrites }));
     S.ready = true; retries = 0; renderList();
@@ -1144,6 +1169,8 @@ const A = {
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   lsrAkt: () => openLsrAkt(),
+  lsrKabul: (el) => lsrKarar(el, true),
+  lsrRed: (el) => lsrKarar(el, false),
   async oldAkt(el) {
     const i = S.items.find((x) => x._id === curId); if (!i) return;
     const pages = (i.kapanisFoto || []).filter((p) => /^lsr\d+a\d+$/.test(String(p.id)));

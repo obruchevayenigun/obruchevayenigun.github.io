@@ -24,6 +24,7 @@ const T = {
     close: (n) => [`Kapatıldı ${n.noS}`, n.baslik],
     reject: (n, x) => [`Reddedildi, tekrar açık ${n.noS}`, x || n.baslik],
     late: (n) => [`Termin geçti ${n.noS}`, `${n.baslik} · Termin ${fmt(n.termin)}`],
+    lsrAkt: (n) => [`ЛСР kontrolüne akt ${n.noS}`, `Предписание № ${n.disNo || "—"}: ${n.baslik}`],
     reg: (u) => ["Yeni kayıt başvurusu", `${[u.ad || u.email, u.firmaAd, u.rol === "sef" ? "şef/mühendis" : "taşeron"].filter(Boolean).join(" · ")} — onay bekliyor`],
   },
   ru: {
@@ -32,6 +33,7 @@ const T = {
     close: (n) => [`Закрыто ${n.noS}`, n.baslik],
     reject: (n, x) => [`Отклонено, снова открыто ${n.noS}`, x || n.baslik],
     late: (n) => [`Срок истёк ${n.noS}`, `${n.baslik} · Срок ${fmt(n.termin)}`],
+    lsrAkt: (n) => [`Акт об устранении на проверку ${n.noS}`, `Предписание № ${n.disNo || "—"}: ${n.baslik}`],
     reg: (u) => ["Новая заявка на регистрацию", `${[u.ad || u.email, u.firmaAd, u.rol === "sef" ? "ИТР" : "подрядчик"].filter(Boolean).join(" · ")} — ждёт одобрения`],
   },
 };
@@ -43,6 +45,7 @@ const firms = Object.fromEntries((await db.collection("firmalar").get()).docs.ma
 const active = users.filter((u) => u.aktif !== false);
 const firmUsers = (fid) => active.filter((u) => u.rol === "taseron" && u.firmaId && u.firmaId === fid);
 const admins = active.filter((u) => u.rol === "admin");
+const lsrUsers = active.filter((u) => u.rol === "lsr");
 const byId = (id) => active.filter((u) => u.id === id);
 const uniq = (arr) => [...new Map(arr.map((u) => [u.id, u])).values()];
 
@@ -64,8 +67,9 @@ for (const d of ncrSnap.docs) {
     const h = g[i];
     if (h.k === "open") out.push({ to: firmUsers(n.firmaId), kind: "new", args: [n], ncrId: n.id });
     else if (h.k === "fix") out.push({ to: uniq([...byId(n.acan), ...admins]), kind: "fix", args: [n], ncrId: n.id });
-    else if (h.k === "close") out.push({ to: firmUsers(n.firmaId), kind: "close", args: [n], ncrId: n.id });
-    else if (h.k === "status" && h.d === "acik") out.push({ to: firmUsers(n.firmaId), kind: "reject", args: [n, h.n], ncrId: n.id });
+    else if (h.k === "close") out.push({ to: uniq([...firmUsers(n.firmaId), ...(n.kaynak === "LSR" ? admins : [])]), kind: "close", args: [n], ncrId: n.id });
+    else if ((h.k === "status" && h.d === "acik") || h.k === "reject") out.push({ to: uniq([...firmUsers(n.firmaId), ...(n.kaynak === "LSR" && /^Технадзор ЛСР/.test(h.n || "") ? admins : [])]), kind: "reject", args: [n, h.n], ncrId: n.id });
+    else if (h.k === "status" && h.d === "kontrol" && n.kaynak === "LSR" && /^Акт/.test(h.n || "")) out.push({ to: lsrUsers, kind: "lsrAkt", args: [n], ncrId: n.id });
   }
   marks.push([d.ref, { "bild.say": g.length }]);
 }
@@ -95,7 +99,7 @@ for (const m of out) {
   for (const u of m.to) {
     const tokens = (u.fcm || []).filter(Boolean);
     if (!tokens.length) continue;
-    const lg = u.dil === "tr" || u.dil === "ru" ? u.dil : u.rol === "taseron" ? "ru" : "tr";
+    const lg = u.dil === "tr" || u.dil === "ru" ? u.dil : u.rol === "taseron" || u.rol === "lsr" ? "ru" : "tr";
     const [title, body] = T[lg][m.kind](...m.args);
     const res = await fcm.sendEachForMulticast({
       tokens,

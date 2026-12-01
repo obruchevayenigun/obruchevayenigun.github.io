@@ -11,6 +11,8 @@ service cloud.firestore {
     function isAdmin() { return active() && me().rol == 'admin'; }
     function isStaff() { return active() && me().rol in ['admin', 'sef']; }
     function isTaseron() { return active() && me().rol == 'taseron'; }
+    // ЛСР технадзор: yalnız LSR kayıtlarını görür, kontroldekileri kabul/ret eder
+    function isLsr() { return active() && me().rol == 'lsr'; }
     function setupPath() { return /databases/$(database)/documents/config/setup; }
 
     // İlk kurulum: config/setup yoksa, ilk giren kişi kendini admin yapar (tek seferlik).
@@ -68,7 +70,8 @@ service cloud.firestore {
 
     match /ncr/{id} {
       allow read: if isStaff()
-        || (isTaseron() && resource.data.firmaId == me().firmaId);
+        || (isTaseron() && resource.data.firmaId == me().firmaId)
+        || (isLsr() && resource.data.kaynak == 'LSR');
       allow create: if (isStaff()
         && request.resource.data.acan == request.auth.uid
         && request.resource.data.durum == 'acik')
@@ -81,13 +84,20 @@ service cloud.firestore {
             && resource.data.durum == 'acik'
             && request.resource.data.durum == 'kontrol'
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['durum', 'duzeltmeNot', 'duzeltmeFoto', 'gecmis', 'guncelleme']));
+                 .hasOnly(['durum', 'duzeltmeNot', 'duzeltmeFoto', 'gecmis', 'guncelleme']))
+        || (isLsr()
+            && resource.data.kaynak == 'LSR'
+            && resource.data.durum == 'kontrol'
+            && request.resource.data.durum in ['kapali', 'acik']
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['durum', 'kapanis', 'kapanisNot', 'gecmis', 'guncelleme']));
       allow delete: if isAdmin();
 
       // Tam boy fotoğraflar (her biri ayrı belge)
       match /foto/{fid} {
         allow read: if isStaff()
-          || (isTaseron() && get(/databases/$(database)/documents/ncr/$(id)).data.firmaId == me().firmaId);
+          || (isTaseron() && get(/databases/$(database)/documents/ncr/$(id)).data.firmaId == me().firmaId)
+          || (isLsr() && get(/databases/$(database)/documents/ncr/$(id)).data.kaynak == 'LSR');
         allow create: if (isStaff() && request.resource.data.d is string && request.resource.data.d.size() < 900000)
           || (isTaseron()
               && get(/databases/$(database)/documents/ncr/$(id)).data.firmaId == me().firmaId
@@ -97,7 +107,8 @@ service cloud.firestore {
       }
       // Hazırlanan LSR устранение aktları (PDF parçalar hâlinde)
       match /akt/{pid} {
-        allow read, delete: if isStaff();
+        allow read: if isStaff() || (isLsr() && get(/databases/$(database)/documents/ncr/$(id)).data.kaynak == 'LSR');
+        allow delete: if isStaff();
         allow create: if isStaff() && request.resource.data.d is string && request.resource.data.d.size() < 900000;
       }
     }
