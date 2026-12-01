@@ -281,6 +281,7 @@ function binaOf(i) {
 }
 const binaName = (k) => BINALAR.find((b) => b[0] === k)?.[1] || t("binaNone");
 const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? [z.ad, z.sor].filter(Boolean).join(" — ") : t("zoneNone"); };
+const zOpen = () => { try { return localStorage.getItem("uy-ozz") === "1"; } catch { return false; } };
 function renderOzet(pool) {
   const el = $("#ozet"); if (!el) return;
   const own = firmList(true).find((f) => f.bizim)?.id || "";
@@ -299,9 +300,11 @@ function renderOzet(pool) {
     ${brows.map((k) => `<tr data-a="ozBina" data-id="${k}" class="${S.bina === k ? "sel" : ""}"><td>${esc(k === "-" ? t("binaNone") : binaName(k))}</td><td class="n o">${br[k].a}</td><td class="n c">${br[k].c}</td></tr>`).join("")}</tbody></table>
     <table class="oz"><thead><tr><th>${esc(t("firm"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
     ${frows.map((r) => `<tr data-a="ozFirm" data-id="${esc(r.id)}" class="${S.firm === r.id ? "sel" : ""}"><td>${esc(r.ad)}</td><td class="n o">${r.a}</td><td class="n c">${r.k}</td></tr>`).join("")}</tbody></table>
+    <details class="ozz" ${zOpen() ? "open" : ""}><summary>${esc(t("ozZone"))}</summary>
     <table class="oz"><thead><tr><th>${esc(t("ozZone"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th><th>${esc(t("ozTasClosed"))}</th></tr></thead><tbody>
     ${zrows.map((r) => `<tr data-a="ozZone" data-id="${esc(r.z || "-")}" class="${S.zone === (r.z || "-") ? "sel" : ""}"><td>${esc(zoneName(r.z))}</td><td class="n o">${r.a}</td><td class="n c">${r.c}</td><td class="n">${r.tk}</td></tr>`).join("")}</tbody></table>
-    <p class="note">${esc(t("ozNote"))}</p></div>`;
+    </details><p class="note">${esc(t("ozNote"))}</p></div>`;
+  el.querySelector(".ozz")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozz", e.target.open ? "1" : "0"); } catch {} });
 }
 const zoneOk = (i) => (!S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone)) && (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina));
 
