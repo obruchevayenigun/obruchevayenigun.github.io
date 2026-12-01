@@ -67,3 +67,18 @@ export async function makeLsrAkt(ctx) {
   } finally { box.innerHTML = ""; }
   return pdf.output("datauristring").split(",")[1];
 }
+
+// Sayfa görüntülerinden (taranmış akt) A4 PDF
+export async function imagesToPdf(list) {
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  let n = 0;
+  for (const src of list) {
+    const im = await new Promise((r) => { const x = new Image(); x.onload = () => r(x); x.onerror = () => r(null); x.src = src; });
+    if (!im) continue;
+    const land = im.width > im.height, W = land ? 297 : 210, H = land ? 210 : 297;
+    if (n++) pdf.addPage("a4", land ? "l" : "p"); else if (land) { pdf.deletePage(1); pdf.addPage("a4", "l"); }
+    const k = Math.min(W / im.width, H / im.height), w = im.width * k, h = im.height * k;
+    pdf.addImage(src, "JPEG", (W - w) / 2, (H - h) / 2, w, h);
+  }
+  return pdf.output("datauristring").split(",")[1];
+}

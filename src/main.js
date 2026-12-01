@@ -16,7 +16,7 @@ registerSW();
 import { translate, cachedTr, isAutoTr, setAutoTr } from "./translate.js";
 import { enablePush, pushStatus } from "./push.js";
 import { makePdf } from "./pdf.js";
-import { makeLsrAkt, splitItems, LSR_VARS, lsrVal } from "./lsrakt.js";
+import { makeLsrAkt, splitItems, LSR_VARS, lsrVal, imagesToPdf } from "./lsrakt.js";
 
 /* ---------- yardımcılar ---------- */
 const $ = (s) => document.querySelector(s);
@@ -514,7 +514,12 @@ function renderDet() {
     ${st || tas ? `<div class="pdfbox"><div class="lbl">${esc(t(tas ? "pdfTitleTas" : "pdfTitle"))}</div><p class="note">${esc(t(tas ? "pdfNoteTas" : "pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
     ${isAutoTr() && (trUsed || D.orig) ? `<div class="trnote">${esc(D.orig ? t("origShown") : t("autoTr"))} · <button type="button" class="link" data-a="trToggle">${esc(D.orig ? t("showTr") : t("showOrig"))}</button></div>` : ""}
     ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
-    ${(i.kapanisFoto || []).length ? `<h3>${esc(t("closePhotos"))}</h3>${imgs(i.kapanisFoto, "k")}` : ""}
+    ${(() => {
+      const isAkt = (p) => /^lsr\d+a\d+$/.test(String(p.id));
+      const akt = (i.kapanisFoto || []).filter(isAkt), ph = (i.kapanisFoto || []).filter((p) => !isAkt(p));
+      return (akt.length ? `<h3>${esc(t("closeAktOld"))}</h3><button class="blue wide" type="button" data-a="oldAkt">${esc(t("oldAktPdf"))}</button>${imgs(akt, "k")}` : "")
+        + (ph.length ? `<h3>${esc(t("closePhotos"))}</h3>${imgs(ph, "k")}` : "");
+    })()}
     ${action}
     <div class="hist">${(i.gecmis || []).map((h) => `<div>${esc(fmtDT(h.t))} — ${esc(histTxt(h))}</div>`).join("")}</div>
     ${isAdmin() ? `<button type="button" class="danger" data-a="del">${esc(t("del"))}</button>` : ""}
@@ -1114,6 +1119,17 @@ const A = {
   sigClear: (el) => SIG?.pads[el.dataset.p]?.clear(),
   pdfGo: (el) => pdfGo(el.dataset.sign === "1"),
   lsrAkt: () => openLsrAkt(),
+  async oldAkt(el) {
+    const i = S.items.find((x) => x._id === curId); if (!i) return;
+    const pages = (i.kapanisFoto || []).filter((p) => /^lsr\d+a\d+$/.test(String(p.id)));
+    const old = el.textContent; el.disabled = true; el.textContent = t("prep");
+    try {
+      const imgsD = (await Promise.all(pages.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
+      const b64 = await imagesToPdf(imgsD);
+      await saveAndShare(`Акт об устранении по предписанию №${String(i.disNo || "").replace(/[\\/:*?"<>|]/g, "-")} от ${fmt(i.disTarih)}.pdf`, b64, "application/pdf");
+    } catch (e) { console.error(e); toast(t("pdfErr")); }
+    el.disabled = false; el.textContent = old;
+  },
   async aktOpen(el) {
     const i = S.items.find((x) => x._id === curId); const a = (i?.lsrAktlar || []).find((x) => x.id === el.dataset.id); if (!a) return;
     if (!navigator.onLine) { toast(t("needOnline")); return; }
