@@ -122,7 +122,7 @@ if (configured) {
 /* ---------- durum ---------- */
 const S = {
   user: null, profile: null, firms: {}, ayar: {}, items: [], ready: false, users: [],
-  filt: "", q: "", ql: "", cat: "", firm: "", src: "", zone: "", bina: "", online: navigator.onLine, loginMode: "login",
+  filt: "", q: "", ql: "", dk: "", lim: 120, cat: "", firm: "", src: "", zone: "", bina: "", online: navigator.onLine, loginMode: "login",
 };
 let subs = [], profileUnsub = null, mainStarted = "";
 const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
@@ -204,40 +204,6 @@ function viewNoAccess(inactive) {
 }
 
 /* ---------- ana ekran ---------- */
-function viewMain() {
-  const st = isStaff();
-  view.innerHTML = `${offBanner()}<div class="wrap">
-    <div class="phero">
-      <div class="phtop"><img class="phlogo" src="img/logo-beyaz.png" alt="Обручева 30">${langToggle()}</div>
-      <div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</div></div>
-    </div>
-    <div class="hbtns">
-      <button type="button" data-a="profile">${esc(t("profile"))}</button>
-      ${isAdmin() ? `<button type="button" data-a="admin">${esc(t("adminPanel"))}<span class="badge" id="pendBadge" hidden></span></button>` : ""}
-      ${st ? `<button type="button" data-a="excel">${esc(t("excel"))}</button>` : ""}
-    </div>
-    <div class="pushban" id="pushBanner" hidden><span>${esc(t("pushAsk"))}</span><button class="primary" type="button" data-a="pushOn">${esc(t("pushOnBtn"))}</button><button type="button" class="link" data-a="pushHide">${esc(t("later"))}</button></div>
-    <div class="stats" id="stats"></div>
-    ${st ? `<div id="ozet"></div>` : ""}
-    <div class="tools">
-      <input id="qLsr" type="search" class="qlsr" placeholder="${esc(t("lsrSearch"))}" value="${esc(S.ql)}" autocomplete="off">
-      <input id="q" type="search" placeholder="${esc(t("search"))}" value="${esc(S.q)}">
-      <select id="fCat"></select>
-      ${st ? `<select id="fFirm"></select>` : ""}
-      <select id="fBina"><option value="">${esc(t("binaAll"))}</option>${BINALAR.map(([k, a]) => `<option value="${k}">${esc(a)}</option>`).join("")}<option value="-">${esc(t("binaNone"))}</option></select>
-      <select id="fSrc"><option value="">${esc(t("srcAll"))}</option><option value="LSR">${esc(t("srcLsr"))}</option><option value="ic">${esc(t("srcIc"))}</option></select>
-    </div>
-    <div class="list" id="list"></div>
-  </div>
-  ${st ? `<button class="primary fab" type="button" data-a="new">${esc(t("newBtn"))}</button>` : ""}`;
-  renderSelects(); renderList(); drawPushBanner();
-}
-function renderSelects() {
-  const fc = $("#fCat"); if (fc) { fc.innerHTML = `<option value="">${esc(t("allCat"))}</option>` + KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join(""); fc.value = S.cat; }
-  const fs = $("#fSrc"); if (fs) fs.value = S.src;
-  const fb = $("#fBina"); if (fb) fb.value = S.bina;
-  const ff = $("#fFirm"); if (ff) { ff.innerHTML = `<option value="">${esc(t("allFirm"))}</option>` + firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join(""); ff.value = S.firm; }
-}
 const firmList = (all) => Object.entries(S.firms).map(([id, f]) => ({ id, ...f })).filter((f) => all || f.aktif !== false).sort((a, b) => (a.ad || "").localeCompare(b.ad || ""));
 
 /* ---------- bölgeler ve sorumlular (Енигюн) ---------- */
@@ -283,83 +249,181 @@ function binaOf(i) {
 }
 const binaName = (k) => BINALAR.find((b) => b[0] === k)?.[1] || t("binaNone");
 const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? [z.ad, z.sor].filter(Boolean).join(" — ") : t("zoneNone"); };
-const bOpen = () => { try { return localStorage.getItem("uy-ozb") === "1"; } catch { return false; } };
-const zOpen = () => { try { return localStorage.getItem("uy-ozz") === "1"; } catch { return false; } };
-function renderOzet(pool) {
-  const el = $("#ozet"); if (!el) return;
+function viewMain() {
+  const st = isStaff();
+  view.innerHTML = `${offBanner()}<div class="wrap wide">
+    <div class="phero">
+      <div class="phtop"><img class="phlogo" src="img/logo-beyaz.png" alt="Обручева 30">
+        <div class="phact">${langToggle()}
+          <button type="button" class="hico" data-a="profile" aria-label="${esc(t("profile"))}" title="${esc(t("profile"))}">${ICO.user}</button>
+          ${isAdmin() ? `<button type="button" class="hico" data-a="admin" aria-label="${esc(t("adminPanel"))}" title="${esc(t("adminPanel"))}">${ICO.gear}<span class="badge" id="pendBadge" hidden></span></button>` : ""}
+        </div></div>
+      <div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</div></div>
+      <div class="kpis" id="stats"></div>
+    </div>
+    <div class="pushban" id="pushBanner" hidden><span>${esc(t("pushAsk"))}</span><button class="primary" type="button" data-a="pushOn">${esc(t("pushOnBtn"))}</button><button type="button" class="link" data-a="pushHide">${esc(t("later"))}</button></div>
+    <div class="tbar">
+      <input id="q" type="search" placeholder="${esc(t("search2"))}" value="${esc(S.q)}" autocomplete="off">
+      <button type="button" data-a="filtOpen" id="filtBtn">${ICO.filter}<span>${esc(t("filtre"))}</span></button>
+      ${st ? `<button type="button" data-a="excel">${ICO.xls}<span>${esc(t("excel"))}</span></button>` : ""}
+      ${st ? `<button type="button" class="primary" data-a="new">${ICO.plus}<span>${esc(t("newShort"))}</span></button>` : ""}
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="dash${st ? "" : " solo"}">
+      ${st ? `<aside class="side" id="side"></aside>` : ""}
+      <section class="mainc"><div class="tabs" id="tabs"></div><div class="list" id="list"></div></section>
+    </div>
+  </div>
+  ${st ? `<button class="primary fab mob" type="button" data-a="new">${esc(t("newBtn"))}</button>` : ""}`;
+  renderList(); drawPushBanner();
+}
+const ICO = {
+  user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
+  gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  filter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"/></svg>',
+  xls: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 13l4 5M13 13l-4 5"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/></svg>',
+  mail: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>',
+  ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>',
+  x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>',
+};
+function renderSelects() {
+  const fc = $("#fCat"); if (fc) { fc.innerHTML = `<option value="">${esc(t("allCat"))}</option>` + KATEGORI.map((k) => `<option value="${esc(k)}">${esc(catN(k))}</option>`).join(""); fc.value = S.cat; }
+  const fs = $("#fSrc"); if (fs) fs.value = S.src;
+  const fb = $("#fBina"); if (fb) fb.value = S.bina;
+  const fz = $("#fZone"); if (fz) fz.value = S.zone;
+  const ff = $("#fFirm"); if (ff) { ff.innerHTML = `<option value="">${esc(t("allFirm"))}</option>` + firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join(""); ff.value = S.firm; }
+}
+function openFilters() {
+  const st = isStaff();
+  openSheet(`${bar(t("filtre"))}<div class="form">
+    <label>${esc(t("cat"))}<select id="fCat"></select></label>
+    ${st ? `<label>${esc(t("firm"))}<select id="fFirm"></select></label>` : ""}
+    <label>${esc(t("bina"))}<select id="fBina"><option value="">${esc(t("binaAll"))}</option>${BINALAR.map(([k, a]) => `<option value="${k}">${esc(a)}</option>`).join("")}<option value="-">${esc(t("binaNone"))}</option></select></label>
+    ${st ? `<label>${esc(t("ozZone"))}<select id="fZone"><option value="">${esc(t("zoneAll"))}</option>${BOLGELER.map((z) => `<option value="${z.k}">${esc(zoneName(z.k))}</option>`).join("")}<option value="-">${esc(t("zoneNone"))}</option></select></label>` : ""}
+    <label>${esc(t("kaynak"))}<select id="fSrc"><option value="">${esc(t("srcAll"))}</option><option value="LSR">${esc(t("srcLsr"))}</option><option value="ic">${esc(t("srcIc"))}</option></select></label>
+    <div class="pdfrow"><button type="button" data-a="filtClear">${esc(t("filtClear"))}</button><button class="primary" type="button" data-a="close">${esc(t("filtShow"))}</button></div>
+  </div>`);
+  renderSelects();
+}
+function renderChips() {
+  const el = $("#chips"); if (!el) return;
+  const c = [];
+  if (S.cat) c.push(["cat", catN(S.cat)]);
+  if (S.firm) c.push(["firm", S.firms[S.firm]?.ad || "?"]);
+  if (S.bina) c.push(["bina", S.bina === "-" ? t("binaNone") : binaName(S.bina)]);
+  if (S.zone) c.push(["zone", S.zone === "-" ? t("zoneNone") : zoneName(S.zone)]);
+  if (S.src) c.push(["src", S.src === "LSR" ? t("srcLsr") : t("srcIc")]);
+  el.innerHTML = c.map(([k, v]) => `<button type="button" class="chip" data-a="chipX" data-k="${k}">${esc(v)}${ICO.x}</button>`).join("") + (c.length > 1 ? `<button type="button" class="link" data-a="filtClear">${esc(t("filtClear"))}</button>` : "");
+  const fbn = $("#filtBtn"); if (fbn) fbn.classList.toggle("on", c.length > 0);
+}
+
+const DAY = 864e5;
+const lateDays = (i) => (i.termin ? Math.floor((Date.now() - Date.parse(i.termin + "T23:59:59")) / DAY) + 1 : 0);
+const lastH = (i) => (i.gecmis || [])[(i.gecmis || []).length - 1] || {};
+const recent = (iso, days) => iso && Date.now() - Date.parse(iso) < days * DAY;
+function renderSide(pool) {
+  const el = $("#side"); if (!el) return;
   const own = firmList(true).find((f) => f.bizim)?.id || "";
   const op = (i) => i.durum !== "kapali";
+  // Bugün dikkat
+  const all = S.items, dk = [];
+  const posta = all.filter((i) => i.posta && i.durum === "acik" && (i.gecmis || []).length === 1 && recent(i.guncelleme, 3));
+  if (posta.length) dk.push(`<button type="button" class="dk" data-a="dkSet" data-k="posta">${ICO.mail}<span>${esc(t("dkPosta", posta.length))}</span></button>`);
+  const fixW = all.filter((i) => i.durum === "kontrol" && !i.lsrAkt?.t);
+  if (fixW.length) dk.push(`<button type="button" class="dk v" data-a="dkSet" data-k="fix">${ICO.clock}<span>${esc(t("dkFix", fixW.length))}</span></button>`);
+  const lsrW = all.filter((i) => i.durum === "kontrol" && i.lsrAkt?.t);
+  if (lsrW.length) dk.push(`<button type="button" class="dk b" data-a="dkSet" data-k="lsrw">${ICO.doc}<span>${esc(t("dkLsrW", lsrW.length))}</span></button>`);
+  const acc = all.filter((i) => i.durum === "kapali" && /^Принято технадзором/.test(lastH(i).n || "") && recent(lastH(i).t, 7));
+  if (acc.length) dk.push(`<button type="button" class="dk g" data-a="dkSet" data-k="acc">${ICO.ok}<span>${esc(t("dkAcc", acc.length))}</span></button>`);
+  const rej = all.filter((i) => i.durum === "acik" && /^Технадзор ЛСР отклонил/.test(lastH(i).n || "") && recent(lastH(i).t, 7));
+  if (rej.length) dk.push(`<button type="button" class="dk r" data-a="dkSet" data-k="rej">${ICO.x}<span>${esc(t("dkRej", rej.length))}</span></button>`);
+  const soon = all.filter((i) => op(i) && i.termin && !isLate(i) && Date.parse(i.termin) - Date.now() < 7 * DAY);
+  if (soon.length) dk.push(`<button type="button" class="dk a" data-a="dkSet" data-k="soon">${ICO.clock}<span>${esc(t("dkSoon", soon.length))}</span></button>`);
+  const worst = all.filter((i) => op(i) && isLate(i)).sort((a, b) => (a.termin || "").localeCompare(b.termin || "")).slice(0, 3);
+  for (const i of worst) dk.push(`<button type="button" class="dk r" data-a="det" data-id="${esc(i._id)}">${ICO.warn}<span>${esc(i.disNo ? "ЛСР " + i.disNo : noStr(i))} · ${esc(t("dkLate", lateDays(i)))}${i.firmaAd ? " · " + esc(i.firmaAd) : ""}</span></button>`);
+  // firmalar
   const fr = {};
   for (const i of pool) { const k = i.firmaId || ""; (fr[k] ||= { a: 0, k: 0 }); op(i) ? fr[k].a++ : fr[k].k++; }
   const frows = Object.entries(fr).map(([id, v]) => ({ id, ad: S.firms[id]?.ad || t("noFirm"), ...v })).sort((a, b) => b.a - a.a || b.k - a.k);
+  const br = {};
+  for (const i of pool) { const k = binaOf(i) || "-"; (br[k] ||= { a: 0, c: 0 }); op(i) ? br[k].a++ : br[k].c++; }
+  const brows = [...BINALAR.map((b) => b[0]), "-"].filter((k) => br[k]);
   const zr = {};
   for (const i of pool) { const k = zoneOf(i); (zr[k] ||= { a: 0, c: 0, tk: 0 }); if (op(i)) zr[k].a++; else { zr[k].c++; if (i.firmaId && i.firmaId !== own) zr[k].tk++; } }
   const zrows = [...BOLGELER.map((z) => z.k), ""].filter((k) => zr[k]).map((k) => ({ z: k, ...zr[k] }));
-  const br = {};
-  for (const i of S.items.filter((i) => (!S.cat || i.kategori === S.cat) && (!S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR")))) { const k = binaOf(i) || "-"; (br[k] ||= { a: 0, c: 0 }); op(i) ? br[k].a++ : br[k].c++; }
-  const brows = [...BINALAR.map((b) => b[0]), "-"].filter((k) => br[k]);
-  el.innerHTML = `<div class="ozet"><div class="ozh">${esc(t("ozetT"))}</div>
-    <table class="oz"><thead><tr><th>${esc(t("firm"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
-    ${frows.map((r) => `<tr data-a="ozFirm" data-id="${esc(r.id)}" class="${S.firm === r.id ? "sel" : ""}"><td>${esc(r.ad)}</td><td class="n o">${r.a}</td><td class="n c">${r.k}</td></tr>`).join("")}</tbody></table>
-    <details class="ozz ozb" ${bOpen() ? "open" : ""}><summary>${esc(t("bina"))}</summary>
-    <table class="oz"><thead><tr><th>${esc(t("bina"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
-    ${brows.map((k) => `<tr data-a="ozBina" data-id="${k}" class="${S.bina === k ? "sel" : ""}"><td>${esc(k === "-" ? t("binaNone") : binaName(k))}</td><td class="n o">${br[k].a}</td><td class="n c">${br[k].c}</td></tr>`).join("")}</tbody></table>
-    </details>
-    <details class="ozz" ${zOpen() ? "open" : ""}><summary>${esc(t("ozZone"))}</summary>
-    <table class="oz"><thead><tr><th>${esc(t("ozZone"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th><th>${esc(t("ozTasClosed"))}</th></tr></thead><tbody>
-    ${zrows.map((r) => `<tr data-a="ozZone" data-id="${esc(r.z || "-")}" class="${S.zone === (r.z || "-") ? "sel" : ""}"><td>${esc(zoneName(r.z))}</td><td class="n o">${r.a}</td><td class="n c">${r.c}</td><td class="n">${r.tk}</td></tr>`).join("")}</tbody></table>
-    </details><p class="note">${esc(t("ozNote"))}</p></div>`;
-  el.querySelector(".ozz:not(.ozb)")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozz", e.target.open ? "1" : "0"); } catch {} });
+  el.innerHTML = `<div class="scard dkc"><div class="ch">${esc(t("dkT"))}</div>${dk.length ? dk.join("") : `<p class="note">${esc(t("dkNone"))}</p>`}</div>
+    <div class="scard"><div class="ch">${esc(t("ozFirmT"))}<span class="lg"><i class="o"></i>${esc(t("ozOpen"))} <i class="c"></i>${esc(t("ozClosed"))}</span></div>
+    ${frows.map((r) => { const tot = r.a + r.k || 1; return `<button type="button" class="fbar${S.firm === r.id ? " sel" : ""}" data-a="ozFirm" data-id="${esc(r.id)}"><span class="fn">${esc(r.ad)}</span><span class="fv"><b class="o">${r.a}</b> / ${r.a + r.k}</span><span class="fbr"><i style="width:${Math.round((r.a / tot) * 100)}%"></i></span></button>`; }).join("")}</div>
+    <details class="scard ozz ozb" ${bOpen() ? "open" : ""}><summary class="ch">${esc(t("bina"))}</summary>
+    ${brows.map((k) => `<button type="button" class="zrow${S.bina === k ? " sel" : ""}" data-a="ozBina" data-id="${k}"><span>${esc(k === "-" ? t("binaNone") : binaName(k))}</span><span><b class="o">${br[k].a}</b> · <b class="c">${br[k].c}</b></span></button>`).join("")}</details>
+    <details class="scard ozz ozzz" ${zOpen() ? "open" : ""}><summary class="ch">${esc(t("ozZone"))}</summary>
+    ${zrows.map((r) => `<button type="button" class="zrow${S.zone === (r.z || "-") ? " sel" : ""}" data-a="ozZone" data-id="${esc(r.z || "-")}"><span>${esc(zoneName(r.z))}</span><span><b class="o">${r.a}</b> · <b class="c">${r.c}</b>${r.tk ? ` <small>(${esc(t("ozTasShort"))} ${r.tk})</small>` : ""}</span></button>`).join("")}</details>`;
+  el.querySelector(".ozzz")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozz", e.target.open ? "1" : "0"); } catch {} });
   el.querySelector(".ozb")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozb", e.target.open ? "1" : "0"); } catch {} });
 }
-// ЛСР предписание numarasıyla arama: noktalama/boşluk fark etmez; tam eşleşme varsa yalnız onlar
+const bOpen = () => { try { return localStorage.getItem("uy-ozb") === "1"; } catch { return false; } };
+const zOpen = () => { try { return localStorage.getItem("uy-ozz") === "1"; } catch { return false; } };
+// Arama: ЛСР numarası tam eşleşirse yalnız o; yoksa metin içinde (numara noktalama farkı gözetmeden)
 const nrm = (x) => String(x || "").toLowerCase().replace(/[^0-9a-zа-яё]/g, "");
-const lsrOk = (i) => {
-  const q = nrm(S.ql); if (!q) return true;
-  const d = nrm(i.disNo); if (!d) return false;
-  const exact = S.items.some((x) => nrm(x.disNo) === q);
-  return exact ? d === q : d.includes(q);
+function qMatcher() {
+  const q = S.q.trim().toLocaleLowerCase(), qn = nrm(q);
+  if (!q) return () => true;
+  if (qn && S.items.some((x) => x.disNo && nrm(x.disNo) === qn)) return (i) => nrm(i.disNo) === qn;
+  return (i) => [noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q)
+    || (qn.length >= 3 && nrm(i.disNo).includes(qn));
+}
+const zoneOk = (i) => (!S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone)) && (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina));
+const extraOk = (i) => {
+  const k = S.dk; if (!k) return true;
+  if (k === "posta") return i.posta && i.durum === "acik" && (i.gecmis || []).length === 1 && recent(i.guncelleme, 3);
+  if (k === "fix") return i.durum === "kontrol" && !i.lsrAkt?.t;
+  if (k === "lsrw") return i.durum === "kontrol" && i.lsrAkt?.t;
+  if (k === "acc") return i.durum === "kapali" && /^Принято технадзором/.test(lastH(i).n || "") && recent(lastH(i).t, 7);
+  if (k === "rej") return i.durum === "acik" && /^Технадзор ЛСР отклонил/.test(lastH(i).n || "");
+  if (k === "soon") return i.durum !== "kapali" && i.termin && !isLate(i) && Date.parse(i.termin) - Date.now() < 7 * DAY;
+  return true;
 };
-const zoneOk = (i) => lsrOk(i) && (!S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone)) && (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina));
 
+function badgeOf(i) {
+  if (i.durum === "kapali") return `<span class="bdg g">${esc(durN("kapali"))}</span>`;
+  if (i.durum === "kontrol") return i.lsrAkt?.t ? `<span class="bdg b">${esc(t("bdgLsr"))}</span>` : `<span class="bdg v">${esc(durN("kontrol"))}</span>`;
+  if (isLate(i)) return `<span class="bdg r">${esc(t("dkLate", lateDays(i)))}</span>`;
+  return `<span class="bdg a">${esc(durN("acik"))}</span>`;
+}
 function renderList() {
   const stats = $("#stats"), list = $("#list"); if (!stats || !list) return;
-  const q0 = S.q.trim().toLocaleLowerCase();
-  // Kutulardaki sayılar seçili kategori / firma / kaynak / aramaya göre
-  const pool = S.items.filter((i) => (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina)) && (!S.cat || i.kategori === S.cat)
-    && (!S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR"))
-    && (!q0 || [noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q0)));
-  if (S.ready) renderOzet(pool);
-  const base = S.items.filter((i) => zoneOk(i) && (!S.cat || i.kategori === S.cat) && (!S.firm || i.firmaId === S.firm)
-    && (!S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR"))
-    && (!q0 || [noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q0)));
+  const qm = qMatcher();
+  const srcOk = (i) => !S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR");
+  const pool = S.items.filter((i) => (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina)) && (!S.cat || i.kategori === S.cat) && srcOk(i) && qm(i));
+  if (S.ready) renderSide(pool);
+  renderChips();
+  const base = S.items.filter((i) => zoneOk(i) && (!S.cat || i.kategori === S.cat) && (!S.firm || i.firmaId === S.firm) && srcOk(i) && qm(i) && extraOk(i));
   const n = (f) => base.filter(f).length;
-  const tiles = [["acik", "open", n((i) => i.durum === "acik")], ["kontrol", "check", n((i) => i.durum === "kontrol")], ["gec", "late", n(isLate)], ["kapali", "closed", n((i) => i.durum === "kapali")]];
-  stats.innerHTML = tiles.map(([f, cls, v]) => `<button class="stat ${cls}" type="button" data-a="filt" data-f="${f}" aria-pressed="${S.filt === f}"><b>${S.ready ? v : "–"}</b><span>${esc(t("st_" + f))}</span></button>`).join("");
-  const q = S.q.trim().toLocaleLowerCase();
+  const kap = n((i) => i.durum === "kapali"), tot = base.length || 1;
+  const k = [["acik", "o", n((i) => i.durum === "acik"), ""], ["kontrol", "v", n((i) => i.durum === "kontrol"), ""], ["gec", "a", n(isLate), ""], ["kapali", "g", kap, `%${Math.round((kap / tot) * 100)}`]];
+  stats.innerHTML = k.map(([f, cls, v, x]) => `<button class="kpi ${cls}" type="button" data-a="filt" data-f="${f}" aria-pressed="${S.filt === f}"><span>${esc(t("st_" + f))}</span><b>${S.ready ? v : "–"}${x && S.ready ? ` <small>${x}</small>` : ""}</b></button>`).join("");
+  const tabs = $("#tabs");
+  if (tabs) tabs.innerHTML = [["", t("tabAll"), base.length], ["acik", t("st_acik"), n((i) => i.durum === "acik")], ["kontrol", t("st_kontrol"), n((i) => i.durum === "kontrol")], ["gec", t("st_gec"), n(isLate)], ["kapali", t("st_kapali"), kap]]
+    .map(([f, l, v]) => `<button type="button" class="tab" data-a="tab" data-f="${f}" aria-pressed="${S.filt === f}">${esc(l)} <small>${S.ready ? v : ""}</small></button>`).join("")
+    + (S.dk ? `<button type="button" class="chip" data-a="dkSet" data-k="">${esc(t("dk_" + S.dk))}${ICO.x}</button>` : "");
   const order = { Kritik: 0, "Yüksek": 1, Orta: 2, "Düşük": 3 }, dOrder = { kontrol: 0, acik: 1, kapali: 2 };
-  const rows = S.items.filter((i) => {
-    if (S.filt === "gec" ? !isLate(i) : S.filt && i.durum !== S.filt) return false;
-    if (S.cat && i.kategori !== S.cat) return false;
-    if (S.firm && i.firmaId !== S.firm) return false;
-    if (!zoneOk(i)) return false;
-    if (S.src && (S.src === "LSR" ? i.kaynak !== "LSR" : i.kaynak === "LSR")) return false;
-    if (q && ![noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q)) return false;
-    return true;
-  }).sort((a, b) => (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) || (order[a.onem] ?? 9) - (order[b.onem] ?? 9) || (b.acilis || "").localeCompare(a.acilis || ""));
+  const rows = base.filter((i) => (S.filt === "gec" ? isLate(i) : !S.filt || i.durum === S.filt))
+    .sort((a, b) => (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) || (isLate(b) - isLate(a)) || (a.durum !== "kapali" && isLate(a) ? (a.termin || "").localeCompare(b.termin || "") : 0) || (order[a.onem] ?? 9) - (order[b.onem] ?? 9) || (b.acilis || "").localeCompare(a.acilis || ""));
   if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
   if (!rows.length) { list.innerHTML = `<div class="empty">${esc(S.items.length ? t("noMatch") : isStaff() ? t("emptyStaff") : t("emptyTas"))}</div>`; return; }
-  list.innerHTML = rows.map((i) => {
+  const LIM = S.lim || 120;
+  list.innerHTML = rows.slice(0, LIM).map((i) => {
     const th = (i.fotolar || [])[0]?.th;
-    return `<button class="item d-${esc(i.durum)}" type="button" data-a="det" data-id="${esc(i._id)}">
-      ${th && th.startsWith("data:image/") ? `<img class="thumb" src="${esc(th)}" alt="">` : `<div class="thumb">${esc(t("noPhotoShort"))}</div>`}
-      <div><h3>${esc(noStr(i))}${i.kaynak === "LSR" ? ` <span class="tag lsr">ЛСР ${esc(i.disNo || "")}</span>` : ""} · ${esc(tr(i.baslik))}</h3>
-      <div class="meta"><span>${esc(yer(i))}</span><span>${esc(catN(i.kategori))}</span></div>
-      <div class="meta mt"><span class="tag sev-${esc(i.onem)}">${esc(sevN(i.onem))}</span><span class="dur">${esc(durN(i.durum))}</span>
-      ${i.firmaAd ? `<span>${esc(i.firmaAd)}</span>` : ""}
-      <span class="${isLate(i) ? "late-t" : ""}">${esc(t("terminShort"))} ${esc(fmt(i.termin))}${isLate(i) ? " · " + esc(t("gecikti")) : ""}</span>
-      ${i._pending ? `<span class="pend">${esc(t("pending"))}</span>` : ""}</div></div></button>`;
-  }).join("");
+    return `<button class="nrow d-${esc(i.durum)}${isLate(i) && i.durum !== "kapali" ? " late" : ""}" type="button" data-a="det" data-id="${esc(i._id)}">
+      ${th && th.startsWith("data:image/") ? `<img class="rth" src="${esc(th)}" alt="" loading="lazy">` : `<div class="rth"></div>`}
+      <div class="rb"><div class="r1"><span class="rno">${esc(noStr(i))}${i.disNo ? ` · <b>ЛСР ${esc(i.disNo)}</b>` : ""}</span>${badgeOf(i)}</div>
+      <div class="rt">${esc(tr(i.baslik))}</div>
+      <div class="rm">${[yer(i), i.firmaAd, catN(i.kategori), i.termin ? t("terminShort") + " " + fmt(i.termin) : ""].filter(Boolean).map(esc).join(" · ")}${i._pending ? ` · <span class="pend">${esc(t("pending"))}</span>` : ""}</div></div></button>`;
+  }).join("") + (rows.length > LIM ? `<button type="button" class="wide more" data-a="more">${esc(t("showMore", rows.length - LIM))}</button>` : "");
 }
 
 /* ---------- kayıt formu (şef/admin) ---------- */
@@ -1148,7 +1212,13 @@ const A = {
   },
   async logout() { closeSheet("sheet2"); closeSheet("sheet"); stopSubs(); usersUnsub?.(); usersUnsub = null; profileUnsub?.(); profileUnsub = null; await signOut(auth); },
   close: (el) => closeSheet(el.closest(".sheet").id),
-  filt: (el) => { S.filt = S.filt === el.dataset.f ? "" : el.dataset.f; renderList(); },
+  filt: (el) => { S.filt = S.filt === el.dataset.f ? "" : el.dataset.f; S.lim = 120; renderList(); },
+  tab: (el) => { S.filt = el.dataset.f; S.lim = 120; renderList(); },
+  more: () => { S.lim += 200; renderList(); },
+  filtOpen: () => openFilters(),
+  filtClear: () => { S.cat = S.firm = S.bina = S.zone = S.src = ""; renderSelects(); renderList(); },
+  chipX: (el) => { S[el.dataset.k] = ""; renderList(); },
+  dkSet: (el) => { S.dk = S.dk === el.dataset.k ? "" : el.dataset.k; S.filt = ""; S.lim = 120; renderList(); window.scrollTo({ top: ($("#tabs")?.offsetTop || 0) - 10, behavior: "smooth" }); },
   new: () => openForm(null),
   det: (el) => openDet(el.dataset.id),
   edit: () => { const i = S.items.find((x) => x._id === curId); if (i) openForm(i); },
@@ -1294,11 +1364,11 @@ app.addEventListener("change", (e) => {
 });
 app.addEventListener("input", (e) => {
   if (e.target.id === "q") { S.q = e.target.value; renderList(); }
-  if (e.target.id === "qLsr") { S.ql = e.target.value; renderList(); }
   if (e.target.id === "fCat") { S.cat = e.target.value; renderList(); }
   if (e.target.id === "fFirm") { S.firm = e.target.value; renderList(); }
   if (e.target.id === "fSrc") { S.src = e.target.value; renderList(); }
   if (e.target.id === "fBina") { S.bina = e.target.value; renderList(); }
+  if (e.target.id === "fZone") { S.zone = e.target.value; renderList(); }
 });
 app.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.target.id === "lPass" || e.target.id === "lEmail")) { const b = view.querySelector("[data-a=doLogin],[data-a=doCreate]"); b?.click(); }
