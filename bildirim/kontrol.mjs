@@ -30,3 +30,10 @@ const fotosuz = lsr.filter((n) => !(n.fotolar || []).length).sort((a, b) => (a.s
 console.log(`Fotoğrafsız LSR: ${fotosuz.length}`);
 const by = {}; for (const n of fotosuz) { const y = String(n.disTarih || "").slice(0, 4) || "?"; (by[y] ||= []).push(`${n.disNo}(${n.durum === "kapali" ? "K" : "A"})`); }
 for (const [y, l] of Object.entries(by)) console.log(y, l.length, l.join(" "));
+const gel = (await db.collection("gelen").get()).docs.map((d) => d.data());
+const gc = {}; for (const g of gel) gc[g.durum] = (gc[g.durum] || 0) + 1;
+console.log("Postadan gelen PDF:", gel.length, JSON.stringify(gc));
+const pst = ncr.filter((n) => n.posta);
+console.log("Postadan açılan kayıt:", pst.length, pst.map((n) => "UY-" + String(n.no).padStart(3, "0")).join(" "));
+const hatalar = gel.filter((g) => g.durum === "hata").map((g) => (g.hata || "").slice(0, 80));
+if (hatalar.length) console.log("Hatalar:", hatalar.join(" | "));
