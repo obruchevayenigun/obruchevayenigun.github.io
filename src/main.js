@@ -122,7 +122,7 @@ if (configured) {
 /* ---------- durum ---------- */
 const S = {
   user: null, profile: null, firms: {}, ayar: {}, items: [], ready: false, users: [],
-  filt: "", q: "", ql: "", dk: "", lim: 120, cat: "", firm: "", src: "", zone: "", bina: "", online: navigator.onLine, loginMode: "login",
+  filt: "", q: "", ql: "", dk: "", lim: 120, sort: "", cat: "", firm: "", src: "", zone: "", bina: "", online: navigator.onLine, loginMode: "login",
 };
 let subs = [], profileUnsub = null, mainStarted = "";
 const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
@@ -272,7 +272,7 @@ function viewMain() {
     <div class="chips" id="chips"></div>
     <div class="dash${st ? "" : " solo"}">
       ${st ? `<aside class="side" id="side"></aside>` : ""}
-      <section class="mainc"><div class="tabs" id="tabs"></div><div class="list" id="list"></div></section>
+      <section class="mainc"><div class="tabs" id="tabs"></div><div class="sortbar" id="sortbar"></div><div class="list" id="list"></div></section>
     </div>
   </div>
   ${st ? `<button class="primary fab mob" type="button" data-a="new">${esc(t("newBtn"))}</button>` : ""}`;
@@ -412,7 +412,12 @@ function renderList() {
     .map(([f, l, v]) => `<button type="button" class="tab" data-a="tab" data-f="${f}" aria-pressed="${S.filt === f}">${esc(l)} <small>${S.ready ? v : ""}</small></button>`).join("")
     + (S.dk ? `<button type="button" class="chip" data-a="dkSet" data-k="">${esc(t("dk_" + S.dk))}${ICO.x}</button>` : "");
   const order = { Kritik: 0, "Yüksek": 1, Orta: 2, "Düşük": 3 }, dOrder = { kontrol: 0, acik: 1, kapali: 2 };
-  const rows = base.filter((i) => (S.filt === "gec" ? isLate(i) : !S.filt || i.durum === S.filt))
+  const dt = (i) => i.disTarih || String(i.acilis || "").slice(0, 10);
+  const sb = $("#sortbar");
+  if (sb) sb.innerHTML = `<span>${esc(t("sortT"))}</span>` + [["", t("sortGec")], ["eski", t("sortEski")], ["yeni", t("sortYeni")]]
+    .map(([k, l]) => `<button type="button" class="sbtn" data-a="sortSet" data-k="${k}" aria-pressed="${(S.sort || "") === k}">${esc(l)}</button>`).join("");
+  const rows0 = base.filter((i) => (S.filt === "gec" ? isLate(i) : !S.filt || i.durum === S.filt));
+  const rows = S.sort ? rows0.sort((a, b) => (S.sort === "eski" ? 1 : -1) * dt(a).localeCompare(dt(b))) : rows0
     .sort((a, b) => (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) || (isLate(b) - isLate(a)) || (a.durum !== "kapali" && isLate(a) ? (a.termin || "").localeCompare(b.termin || "") : 0) || (order[a.onem] ?? 9) - (order[b.onem] ?? 9) || (b.acilis || "").localeCompare(a.acilis || ""));
   if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
   if (!rows.length) { list.innerHTML = `<div class="empty">${esc(S.items.length ? t("noMatch") : isStaff() ? t("emptyStaff") : t("emptyTas"))}</div>`; return; }
@@ -599,7 +604,7 @@ function renderDet() {
     ${lsrU && (i.lsrAktlar || []).length ? `<div class="lsrbox"><div class="lbl">${esc(t("aktList"))}</div>${i.lsrAktlar.slice().reverse().map((a) => `<div class="aktrow"><span>${esc(fmt(a.tarih))} · ${esc(a.u || "")}</span><button type="button" class="blue" data-a="aktOpen" data-id="${esc(a.id)}">${esc(t("aktOpen"))}</button></div>`).join("")}</div>` : ""}
     ${st && i.kaynak === "LSR" ? `<div class="lsrbox"><div class="lbl">${esc(t("lsrAktT"))}</div><p class="note">${esc(i.lsrAkt?.t ? t("lsrAktDone", fmtDT(i.lsrAkt.t)) : i.durum === "kapali" ? t("lsrAktReady") : t("lsrAktNote"))}</p><button class="primary wide" type="button" data-a="lsrAkt">${esc(t("lsrAktBtn"))}</button>
       ${(i.lsrAktlar || []).length ? `<div class="lbl mt">${esc(t("aktList"))}</div>${i.lsrAktlar.slice().reverse().map((a) => `<div class="aktrow"><span>${esc(fmt(a.tarih))} · ${esc(a.u || "")}<br><small>${esc(t("aktMade"))} ${esc(fmtDT(a.t))}</small></span><button type="button" class="blue" data-a="aktOpen" data-id="${esc(a.id)}">${esc(t("aktOpen"))}</button></div>`).join("")}` : ""}</div>` : ""}
-    ${st || tas ? `<div class="pdfbox"><div class="lbl">${esc(t(tas ? "pdfTitleTas" : "pdfTitle"))}</div><p class="note">${esc(t(tas ? "pdfNoteTas" : "pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
+    ${(st || tas) && i.kaynak !== "LSR" ? `<div class="pdfbox"><div class="lbl">${esc(t(tas ? "pdfTitleTas" : "pdfTitle"))}</div><p class="note">${esc(t(tas ? "pdfNoteTas" : "pdfNote"))}</p><div class="pdfrow"><button class="blue" type="button" data-a="pdf" data-l="ru">${esc(t("pdfRu"))}</button><button class="blue" type="button" data-a="pdf" data-l="tr">${esc(t("pdfTr"))}</button></div></div>` : ""}
     ${isAutoTr() && (trUsed || D.orig) ? `<div class="trnote">${esc(D.orig ? t("origShown") : t("autoTr"))} · <button type="button" class="link" data-a="trToggle">${esc(D.orig ? t("showTr") : t("showOrig"))}</button></div>` : ""}
     ${(i.duzeltmeFoto || []).length ? `<h3>${esc(t("fixPhotos"))}</h3>${imgs(i.duzeltmeFoto, "d")}` : ""}
     ${(() => {
@@ -1216,6 +1221,7 @@ const A = {
   filt: (el) => { S.filt = S.filt === el.dataset.f ? "" : el.dataset.f; S.lim = 120; renderList(); },
   tab: (el) => { S.filt = el.dataset.f; S.lim = 120; renderList(); },
   more: () => { S.lim += 200; renderList(); },
+  sortSet: (el) => { S.sort = el.dataset.k; S.lim = 120; renderList(); },
   filtOpen: () => openFilters(),
   filtClear: () => { S.cat = S.firm = S.bina = S.zone = S.src = ""; renderSelects(); renderList(); },
   chipX: (el) => { S[el.dataset.k] = ""; renderList(); },
