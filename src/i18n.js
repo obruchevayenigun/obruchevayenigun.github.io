@@ -8,7 +8,7 @@ export const DUR = {
   tr: { acik: "Açık", kontrol: "Kontrol bekliyor", kapali: "Kapatıldı" },
   ru: { acik: "Открыто", kontrol: "На проверке", kapali: "Устранено" },
 };
-const ROL = { tr: { admin: "Admin", sef: "Şef / mühendis", taseron: "Taşeron", lsr: "ЛСР технадзор" }, ru: { admin: "Администратор", sef: "Начальник / инженер", taseron: "Подрядчик", lsr: "Технадзор ЛСР" } };
+const ROL = { tr: { admin: "Admin", sef: "Şef / mühendis", taseron: "Taşeron", lsr: "ЛСР технадзор", bot: "Posta botu (Outlook)" }, ru: { admin: "Администратор", sef: "Начальник / инженер", taseron: "Подрядчик", lsr: "Технадзор ЛСР", bot: "Почтовый бот (Outlook)" } };
 
 const I = {
   tr: {

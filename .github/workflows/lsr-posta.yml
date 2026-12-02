@@ -1,0 +1,39 @@
+name: LSR postası
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch: {}
+
+concurrency:
+  group: lsr-posta
+  cancel-in-progress: false
+
+jobs:
+  isle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bildirim
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd bildirim && npm install --no-audit --no-fund --loglevel=error
+      - name: Bekleyen var mı?
+        id: say
+        run: echo "n=$(node bildirim/lsr_posta.mjs say)" >> "$GITHUB_OUTPUT"
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+      - name: OCR araçları
+        if: steps.say.outputs.n != '0'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-rus poppler-utils > /dev/null
+          pip install -q pillow numpy
+      - name: PDF'leri işle
+        if: steps.say.outputs.n != '0'
+        run: node bildirim/lsr_posta.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}

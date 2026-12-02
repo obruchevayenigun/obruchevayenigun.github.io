@@ -13,6 +13,8 @@ service cloud.firestore {
     function isTaseron() { return active() && me().rol == 'taseron'; }
     // ЛСР технадзор: yalnız LSR kayıtlarını görür, kontroldekileri kabul/ret eder
     function isLsr() { return active() && me().rol == 'lsr'; }
+    // Posta botu: bilgisayardaki Outlook programı; yalnız gelen/ koleksiyonuna PDF yükleyebilir
+    function isBot() { return active() && me().rol == 'bot'; }
     function setupPath() { return /databases/$(database)/documents/config/setup; }
 
     // İlk kurulum: config/setup yoksa, ilk giren kişi kendini admin yapar (tek seferlik).
@@ -66,6 +68,17 @@ service cloud.firestore {
     match /firmalar/{id} {
       allow read: if signedIn();   // kayıt olurken firma seçebilmek için
       allow write: if isAdmin();
+    }
+
+    // Postadan gelen LSR PDF'leri (GitHub Actions işler, sonra siler)
+    match /gelen/{gid} {
+      allow read, delete: if isAdmin();
+      allow create: if (isBot() || isAdmin()) && request.resource.data.durum == 'yeni'
+        && request.resource.data.n is int && request.resource.data.n <= 30;
+      match /p/{k} {
+        allow read, delete: if isAdmin();
+        allow create: if (isBot() || isAdmin()) && request.resource.data.d is string && request.resource.data.d.size() < 900000;
+      }
     }
 
     match /ncr/{id} {

@@ -65,7 +65,7 @@ for (const d of ncrSnap.docs) {
   if (!n.no && fresh && g.slice(from).some((h) => h.k === "open")) continue;
   for (let i = from; i < g.length; i++) {
     const h = g[i];
-    if (h.k === "open") out.push({ to: firmUsers(n.firmaId), kind: "new", args: [n], ncrId: n.id });
+    if (h.k === "open") out.push({ to: uniq([...firmUsers(n.firmaId), ...(n.posta ? admins : [])]), kind: "new", args: [n], ncrId: n.id });
     else if (h.k === "fix") out.push({ to: uniq([...byId(n.acan), ...admins]), kind: "fix", args: [n], ncrId: n.id });
     else if (h.k === "close") out.push({ to: uniq([...firmUsers(n.firmaId), ...(n.kaynak === "LSR" ? admins : [])]), kind: "close", args: [n], ncrId: n.id });
     else if ((h.k === "status" && h.d === "acik") || h.k === "reject") out.push({ to: uniq([...firmUsers(n.firmaId), ...(n.kaynak === "LSR" && /^Технадзор ЛСР/.test(h.n || "") ? admins : [])]), kind: "reject", args: [n, h.n], ncrId: n.id });

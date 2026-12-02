@@ -982,7 +982,7 @@ function openUserForm(id) {
         : `<label>${esc(t("email"))}<input id="uEmail" type="email" inputmode="email"></label>
            <label>${esc(t("tempPass"))}<input id="uPass" type="text" value="${esc(rid().slice(0, 8))}"></label><p class="note">${esc(t("tempPassNote"))}</p>`}
     <label>${esc(t("gorev"))}<input id="uGorev" value="${esc(u?.gorev || "")}" placeholder="${esc(t("phGorev"))}"></label>
-    <label>${esc(t("rol"))}<select id="uRol">${["sef", "taseron", "lsr", "admin"].map((r) => `<option value="${r}">${esc(rolN(r))}</option>`).join("")}</select></label>
+    <label>${esc(t("rol"))}<select id="uRol">${["sef", "taseron", "lsr", "bot", "admin"].map((r) => `<option value="${r}">${esc(rolN(r))}</option>`).join("")}</select></label>
     <label id="uFirmWrap">${esc(t("firm"))}<select id="uFirma"><option value="">${esc(t("chooseFirm"))}</option>${firmList().map((f) => `<option value="${esc(f.id)}">${esc(f.ad)}</option>`).join("")}</select></label>
     <p class="note">${esc(t("rolesNote"))}</p>
     ${u?.basvuru && u.aktif === false ? `<div class="pendbox">${esc(t("approveNote"))}</div><button class="ok wide" type="button" data-a="approveUser" data-id="${esc(u.id)}">${esc(t("approve2"))}</button>` : ""}
