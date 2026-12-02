@@ -122,7 +122,7 @@ if (configured) {
 /* ---------- durum ---------- */
 const S = {
   user: null, profile: null, firms: {}, ayar: {}, items: [], ready: false, users: [],
-  filt: "", q: "", cat: "", firm: "", src: "", zone: "", bina: "", online: navigator.onLine, loginMode: "login",
+  filt: "", q: "", ql: "", cat: "", firm: "", src: "", zone: "", bina: "", online: navigator.onLine, loginMode: "login",
 };
 let subs = [], profileUnsub = null, mainStarted = "";
 const stopSubs = () => { subs.forEach((f) => f()); subs = []; mainStarted = ""; };
@@ -220,6 +220,7 @@ function viewMain() {
     <div class="stats" id="stats"></div>
     ${st ? `<div id="ozet"></div>` : ""}
     <div class="tools">
+      <input id="qLsr" type="search" class="qlsr" placeholder="${esc(t("lsrSearch"))}" value="${esc(S.ql)}" autocomplete="off">
       <input id="q" type="search" placeholder="${esc(t("search"))}" value="${esc(S.q)}">
       <select id="fCat"></select>
       ${st ? `<select id="fFirm"></select>` : ""}
@@ -282,6 +283,7 @@ function binaOf(i) {
 }
 const binaName = (k) => BINALAR.find((b) => b[0] === k)?.[1] || t("binaNone");
 const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? [z.ad, z.sor].filter(Boolean).join(" — ") : t("zoneNone"); };
+const bOpen = () => { try { return localStorage.getItem("uy-ozb") === "1"; } catch { return false; } };
 const zOpen = () => { try { return localStorage.getItem("uy-ozz") === "1"; } catch { return false; } };
 function renderOzet(pool) {
   const el = $("#ozet"); if (!el) return;
@@ -297,17 +299,28 @@ function renderOzet(pool) {
   for (const i of S.items.filter((i) => (!S.cat || i.kategori === S.cat) && (!S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR")))) { const k = binaOf(i) || "-"; (br[k] ||= { a: 0, c: 0 }); op(i) ? br[k].a++ : br[k].c++; }
   const brows = [...BINALAR.map((b) => b[0]), "-"].filter((k) => br[k]);
   el.innerHTML = `<div class="ozet"><div class="ozh">${esc(t("ozetT"))}</div>
-    <table class="oz"><thead><tr><th>${esc(t("bina"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
-    ${brows.map((k) => `<tr data-a="ozBina" data-id="${k}" class="${S.bina === k ? "sel" : ""}"><td>${esc(k === "-" ? t("binaNone") : binaName(k))}</td><td class="n o">${br[k].a}</td><td class="n c">${br[k].c}</td></tr>`).join("")}</tbody></table>
     <table class="oz"><thead><tr><th>${esc(t("firm"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
     ${frows.map((r) => `<tr data-a="ozFirm" data-id="${esc(r.id)}" class="${S.firm === r.id ? "sel" : ""}"><td>${esc(r.ad)}</td><td class="n o">${r.a}</td><td class="n c">${r.k}</td></tr>`).join("")}</tbody></table>
+    <details class="ozz ozb" ${bOpen() ? "open" : ""}><summary>${esc(t("bina"))}</summary>
+    <table class="oz"><thead><tr><th>${esc(t("bina"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th></tr></thead><tbody>
+    ${brows.map((k) => `<tr data-a="ozBina" data-id="${k}" class="${S.bina === k ? "sel" : ""}"><td>${esc(k === "-" ? t("binaNone") : binaName(k))}</td><td class="n o">${br[k].a}</td><td class="n c">${br[k].c}</td></tr>`).join("")}</tbody></table>
+    </details>
     <details class="ozz" ${zOpen() ? "open" : ""}><summary>${esc(t("ozZone"))}</summary>
     <table class="oz"><thead><tr><th>${esc(t("ozZone"))}</th><th>${esc(t("ozOpen"))}</th><th>${esc(t("ozClosed"))}</th><th>${esc(t("ozTasClosed"))}</th></tr></thead><tbody>
     ${zrows.map((r) => `<tr data-a="ozZone" data-id="${esc(r.z || "-")}" class="${S.zone === (r.z || "-") ? "sel" : ""}"><td>${esc(zoneName(r.z))}</td><td class="n o">${r.a}</td><td class="n c">${r.c}</td><td class="n">${r.tk}</td></tr>`).join("")}</tbody></table>
     </details><p class="note">${esc(t("ozNote"))}</p></div>`;
-  el.querySelector(".ozz")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozz", e.target.open ? "1" : "0"); } catch {} });
+  el.querySelector(".ozz:not(.ozb)")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozz", e.target.open ? "1" : "0"); } catch {} });
+  el.querySelector(".ozb")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-ozb", e.target.open ? "1" : "0"); } catch {} });
 }
-const zoneOk = (i) => (!S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone)) && (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina));
+// ЛСР предписание numarasıyla arama: noktalama/boşluk fark etmez; tam eşleşme varsa yalnız onlar
+const nrm = (x) => String(x || "").toLowerCase().replace(/[^0-9a-zа-яё]/g, "");
+const lsrOk = (i) => {
+  const q = nrm(S.ql); if (!q) return true;
+  const d = nrm(i.disNo); if (!d) return false;
+  const exact = S.items.some((x) => nrm(x.disNo) === q);
+  return exact ? d === q : d.includes(q);
+};
+const zoneOk = (i) => lsrOk(i) && (!S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone)) && (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina));
 
 function renderList() {
   const stats = $("#stats"), list = $("#list"); if (!stats || !list) return;
@@ -1281,6 +1294,7 @@ app.addEventListener("change", (e) => {
 });
 app.addEventListener("input", (e) => {
   if (e.target.id === "q") { S.q = e.target.value; renderList(); }
+  if (e.target.id === "qLsr") { S.ql = e.target.value; renderList(); }
   if (e.target.id === "fCat") { S.cat = e.target.value; renderList(); }
   if (e.target.id === "fFirm") { S.firm = e.target.value; renderList(); }
   if (e.target.id === "fSrc") { S.src = e.target.value; renderList(); }

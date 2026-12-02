@@ -194,3 +194,4 @@ label.check{display:flex;align-items:center;gap:10px}label.check input{width:22p
 .pg.la.ba .bar figure{border:1px solid #bbb;padding:4px;overflow:hidden}
 .pg.la.ba .bar figure img{max-height:440px}
 .bpick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.bpick label{position:relative;display:block}.bpick img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:8px;border:2px solid var(--line)}.bpick input{position:absolute;top:6px;left:6px;width:22px;height:22px}.bpick input:checked+img{border-color:var(--blue)}
+.tools .qlsr{flex:1 1 100%;border:2px solid #7a1f2b}
