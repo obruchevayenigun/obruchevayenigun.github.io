@@ -164,8 +164,9 @@ function viewLogin() {
   const create = S.loginMode === "create";
   viewSimple(create ? t("firstSetup") : t("login"), `
     ${create ? `<p class="muted">${esc(t("firstSetupNote"))}</p><label>${esc(t("adSoyad"))}<input id="lAd" autocomplete="name"></label>` : ""}
-    <label>${esc(t("email"))}<input id="lEmail" type="email" autocomplete="username" inputmode="email"></label>
-    <label>${esc(t("password"))}<input id="lPass" type="password" autocomplete="${create ? "new-password" : "current-password"}"></label>
+    <label>${esc(create ? t("emailReg") : t("email"))}<input id="lEmail" type="email" autocomplete="username" inputmode="email"></label>
+    <label>${esc(create ? t("newPass") : t("password"))}<input id="lPass" type="password" autocomplete="${create ? "new-password" : "current-password"}"${create ? ` placeholder="${esc(t("newPassPh"))}"` : ""}></label>
+    ${create ? `<p class="passnote">${esc(t("newPassNote"))}</p>` : ""}
     <button class="primary wide" type="button" data-a="${create ? "doCreate" : "doLogin"}">${esc(create ? t("createAcc") : t("login"))}</button>
     <div class="links">${create
       ? `<button type="button" class="link" data-a="mode" data-m="login">${esc(t("haveAcc"))}</button>`
