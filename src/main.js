@@ -6,7 +6,7 @@ import {
 } from "firebase/auth";
 import {
   initializeFirestore, persistentLocalCache, persistentSingleTabManager,
-  doc, collection, query, where, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction, arrayUnion,
+  doc, collection, query, where, onSnapshot, getDoc, getDocs, setDoc, updateDoc, deleteDoc, writeBatch, runTransaction, arrayUnion, arrayRemove,
 } from "firebase/firestore";
 import * as XLSX from "xlsx";
 import { firebaseConfig } from "./firebase-config.js";
@@ -389,6 +389,16 @@ const extraOk = (i) => {
   return true;
 };
 
+// Favoriler (yıldız): kullanıcının kendi listesi, telefonda ve bilgisayarda aynı
+const isFav = (id) => (S.profile?.fav || []).includes(id);
+function toggleFav(id) {
+  const on = isFav(id);
+  S.profile.fav = on ? (S.profile.fav || []).filter((x) => x !== id) : [...(S.profile.fav || []), id];
+  commitSoft(updateDoc(doc(db, "users", S.user.uid), { fav: on ? arrayRemove(id) : arrayUnion(id) }));
+  renderList();
+  const d = document.querySelector(`#sheet [data-a="fav"][data-id="${id}"]`);
+  if (d) { d.classList.toggle("on", !on); d.textContent = !on ? "★" : "☆"; }
+}
 function badgeOf(i) {
   if (i.durum === "kapali") return `<span class="bdg g">${esc(durN("kapali"))}</span>`;
   if (i.durum === "kontrol") return i.lsrAkt?.t ? `<span class="bdg b">${esc(t("bdgLsr"))}</span>` : `<span class="bdg v">${esc(durN("kontrol"))}</span>`;
@@ -408,7 +418,7 @@ function renderList() {
   const k = [["acik", "o", n((i) => i.durum === "acik"), ""], ["kontrol", "v", n((i) => i.durum === "kontrol"), ""], ["gec", "a", n(isLate), ""], ["kapali", "g", kap, `%${Math.round((kap / tot) * 100)}`]];
   stats.innerHTML = k.map(([f, cls, v, x]) => `<button class="kpi ${cls}" type="button" data-a="filt" data-f="${f}" aria-pressed="${S.filt === f}"><span>${esc(t("st_" + f))}</span><b>${S.ready ? v : "–"}${x && S.ready ? ` <small>${x}</small>` : ""}</b></button>`).join("");
   const tabs = $("#tabs");
-  if (tabs) tabs.innerHTML = [["", t("tabAll"), base.length], ["acik", t("st_acik"), n((i) => i.durum === "acik")], ["kontrol", t("st_kontrol"), n((i) => i.durum === "kontrol")], ["gec", t("st_gec"), n(isLate)], ["kapali", t("st_kapali"), kap]]
+  if (tabs) tabs.innerHTML = [["", t("tabAll"), base.length], ["acik", t("st_acik"), n((i) => i.durum === "acik")], ["kontrol", t("st_kontrol"), n((i) => i.durum === "kontrol")], ["gec", t("st_gec"), n(isLate)], ["kapali", t("st_kapali"), kap], ["fav", "★ " + t("tabFav"), base.filter((i) => isFav(i._id)).length]]
     .map(([f, l, v]) => `<button type="button" class="tab" data-a="tab" data-f="${f}" aria-pressed="${S.filt === f}">${esc(l)} <small>${S.ready ? v : ""}</small></button>`).join("")
     + (S.dk ? `<button type="button" class="chip" data-a="dkSet" data-k="">${esc(t("dk_" + S.dk))}${ICO.x}</button>` : "");
   const order = { Kritik: 0, "Yüksek": 1, Orta: 2, "Düşük": 3 }, dOrder = { kontrol: 0, acik: 1, kapali: 2 };
@@ -416,7 +426,7 @@ function renderList() {
   const sb = $("#sortbar");
   if (sb) sb.innerHTML = `<span>${esc(t("sortT"))}</span>` + [["", t("sortGec")], ["eski", t("sortEski")], ["yeni", t("sortYeni")]]
     .map(([k, l]) => `<button type="button" class="sbtn" data-a="sortSet" data-k="${k}" aria-pressed="${(S.sort || "") === k}">${esc(l)}</button>`).join("");
-  const rows0 = base.filter((i) => (S.filt === "gec" ? isLate(i) : !S.filt || i.durum === S.filt));
+  const rows0 = base.filter((i) => (S.filt === "gec" ? isLate(i) : S.filt === "fav" ? isFav(i._id) : !S.filt || i.durum === S.filt));
   const rows = S.sort ? rows0.sort((a, b) => (S.sort === "eski" ? 1 : -1) * dt(a).localeCompare(dt(b))) : rows0
     .sort((a, b) => (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) || (isLate(b) - isLate(a)) || (a.durum !== "kapali" && isLate(a) ? (a.termin || "").localeCompare(b.termin || "") : 0) || (order[a.onem] ?? 9) - (order[b.onem] ?? 9) || (b.acilis || "").localeCompare(a.acilis || ""));
   if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
@@ -426,7 +436,7 @@ function renderList() {
     const th = (i.fotolar || [])[0]?.th;
     return `<button class="nrow d-${esc(i.durum)}${isLate(i) && i.durum !== "kapali" ? " late" : ""}" type="button" data-a="det" data-id="${esc(i._id)}">
       ${th && th.startsWith("data:image/") ? `<img class="rth" src="${esc(th)}" alt="" loading="lazy">` : `<div class="rth"></div>`}
-      <div class="rb"><div class="r1"><span class="rno">${esc(noStr(i))}${i.disNo ? ` · <b>ЛСР ${esc(i.disNo)}</b>` : ""}</span>${badgeOf(i)}</div>
+      <div class="rb"><div class="r1"><span class="rno"><span class="star${isFav(i._id) ? " on" : ""}" role="button" aria-label="${esc(t("favT"))}" data-a="fav" data-id="${esc(i._id)}">${isFav(i._id) ? "★" : "☆"}</span>${esc(noStr(i))}${i.disNo ? ` · <b>ЛСР ${esc(i.disNo)}</b>` : ""}</span>${badgeOf(i)}</div>
       <div class="rt">${esc(tr(i.baslik))}</div>
       <div class="rm">${[yer(i), i.firmaAd, catN(i.kategori), i.termin ? t("terminShort") + " " + fmt(i.termin) : ""].filter(Boolean).map(esc).join(" · ")}${i._pending ? ` · <span class="pend">${esc(t("pending"))}</span>` : ""}</div></div></button>`;
   }).join("") + (rows.length > LIM ? `<button type="button" class="wide more" data-a="more">${esc(t("showMore", rows.length - LIM))}</button>` : "");
@@ -581,7 +591,7 @@ function renderDet() {
   })();
   s.innerHTML = `${bar(noStr(i), st ? `<button type="button" data-a="edit">${esc(t("edit"))}</button>` : "")}
   <div class="form">
-    <h2>${esc(tr(i.baslik))}</h2>
+    <h2 class="dtitle"><span class="star${isFav(i._id) ? " on" : ""}" role="button" aria-label="${esc(t("favT"))}" data-a="fav" data-id="${esc(i._id)}">${isFav(i._id) ? "★" : "☆"}</span>${esc(tr(i.baslik))}</h2>
     ${i._pending ? `<div class="pendbox">${esc(t("pendingLong"))}</div>` : ""}
     ${imgs(i.fotolar, "f") || `<div class="empty">${esc(t("noPhoto"))}</div>`}
     <dl class="kv">
@@ -1221,6 +1231,7 @@ const A = {
   filt: (el) => { S.filt = S.filt === el.dataset.f ? "" : el.dataset.f; S.lim = 120; renderList(); },
   tab: (el) => { S.filt = el.dataset.f; S.lim = 120; renderList(); },
   more: () => { S.lim += 200; renderList(); },
+  fav: (el) => toggleFav(el.dataset.id),
   sortSet: (el) => { S.sort = el.dataset.k; S.lim = 120; renderList(); },
   filtOpen: () => openFilters(),
   filtClear: () => { S.cat = S.firm = S.bina = S.zone = S.src = ""; renderSelects(); renderList(); },

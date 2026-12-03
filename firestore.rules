@@ -61,7 +61,8 @@ service cloud.firestore {
       // Kullanıcı kendi adını, görevini, dilini ve bildirim cihazlarını değiştirebilir; rolünü/firmasını değiştiremez.
       allow update: if isAdmin()
         || (signedIn() && request.auth.uid == uid
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'gorev', 'fcm', 'dil']));
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ad', 'gorev', 'fcm', 'dil', 'fav'])
+            && (!('fav' in request.resource.data) || (request.resource.data.fav is list && request.resource.data.fav.size() <= 1000)));
       allow delete: if isAdmin();
     }
 
