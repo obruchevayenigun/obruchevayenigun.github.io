@@ -267,6 +267,7 @@ function viewMain() {
       <input id="q" type="search" placeholder="${esc(t("search2"))}" value="${esc(S.q)}" autocomplete="off">
       <button type="button" data-a="filtOpen" id="filtBtn">${ICO.filter}<span>${esc(t("filtre"))}</span></button>
       ${st ? `<button type="button" data-a="excel">${ICO.xls}<span>${esc(t("excel"))}</span></button>` : ""}
+      ${st || isLsr() ? `<button type="button" data-a="listPdf" title="${esc(t("listPdfT"))}">${ICO.doc}<span>PDF</span></button>` : ""}
       ${st ? `<button type="button" class="primary" data-a="new">${ICO.plus}<span>${esc(t("newShort"))}</span></button>` : ""}
     </div>
     <div class="chips" id="chips"></div>
@@ -399,6 +400,29 @@ function toggleFav(id) {
   const d = document.querySelector(`#sheet [data-a="fav"][data-id="${id}"]`);
   if (d) { d.classList.toggle("on", !on); d.textContent = !on ? "★" : "☆"; }
 }
+// Görünen listedeki kayıtların предписание sayfalarını tek PDF'te indir (çıktı almak için)
+async function listPdf(btn) {
+  const rows = (S.curRows || []).filter((i) => (i.fotolar || []).length);
+  if (!rows.length) { toast(t("listPdfNone")); return; }
+  if (rows.length > 60 && !confirm(t("listPdfMany", rows.length))) return;
+  if (!navigator.onLine) { toast(t("needOnline")); return; }
+  const span = btn.querySelector("span"), old = span?.textContent; btn.disabled = true;
+  try {
+    const imgsAll = [];
+    let k = 0;
+    for (const i of rows) {
+      k++; if (span) span.textContent = `${k}/${rows.length}`;
+      // ilk sayfa (yazı) dahil предписаниеnin tüm sayfaları
+      const d = await Promise.all(i.fotolar.map((p) => fullPhoto(i._id, p)));
+      imgsAll.push(...d.filter(Boolean));
+    }
+    if (span) span.textContent = "…";
+    const b64 = await imagesToPdf(imgsAll);
+    const tab = { "": t("tabAll"), acik: t("st_acik"), kontrol: t("st_kontrol"), gec: t("st_gec"), kapali: t("st_kapali"), fav: t("tabFav") }[S.filt] || "";
+    await saveAndShare(`Предписания — ${tab} — ${fmt(today())} (${rows.length}).pdf`.replace(/[\\/:*?"<>|]/g, "-"), b64, "application/pdf");
+  } catch (e) { console.error(e); toast(t("pdfErr")); }
+  btn.disabled = false; if (span) span.textContent = old;
+}
 function badgeOf(i) {
   if (i.durum === "kapali") return `<span class="bdg g">${esc(durN("kapali"))}</span>`;
   if (i.durum === "kontrol") return i.lsrAkt?.t ? `<span class="bdg b">${esc(t("bdgLsr"))}</span>` : `<span class="bdg v">${esc(durN("kontrol"))}</span>`;
@@ -427,7 +451,7 @@ function renderList() {
   if (sb) sb.innerHTML = `<span>${esc(t("sortT"))}</span>` + [["", t("sortGec")], ["eski", t("sortEski")], ["yeni", t("sortYeni")]]
     .map(([k, l]) => `<button type="button" class="sbtn" data-a="sortSet" data-k="${k}" aria-pressed="${(S.sort || "") === k}">${esc(l)}</button>`).join("");
   const rows0 = base.filter((i) => (S.filt === "gec" ? isLate(i) : S.filt === "fav" ? isFav(i._id) : !S.filt || i.durum === S.filt));
-  const rows = S.sort ? rows0.sort((a, b) => (S.sort === "eski" ? 1 : -1) * dt(a).localeCompare(dt(b))) : rows0
+  const rows = S.curRows = S.sort ? rows0.sort((a, b) => (S.sort === "eski" ? 1 : -1) * dt(a).localeCompare(dt(b))) : rows0
     .sort((a, b) => (dOrder[a.durum] ?? 9) - (dOrder[b.durum] ?? 9) || (isLate(b) - isLate(a)) || (a.durum !== "kapali" && isLate(a) ? (a.termin || "").localeCompare(b.termin || "") : 0) || (order[a.onem] ?? 9) - (order[b.onem] ?? 9) || (b.acilis || "").localeCompare(a.acilis || ""));
   if (!S.ready) { list.innerHTML = `<div class="empty">${esc(t("loading"))}</div>`; return; }
   if (!rows.length) { list.innerHTML = `<div class="empty">${esc(S.items.length ? t("noMatch") : isStaff() ? t("emptyStaff") : t("emptyTas"))}</div>`; return; }
@@ -1232,6 +1256,7 @@ const A = {
   tab: (el) => { S.filt = el.dataset.f; S.lim = 120; renderList(); },
   more: () => { S.lim += 200; renderList(); },
   fav: (el) => toggleFav(el.dataset.id),
+  listPdf: (el) => listPdf(el),
   sortSet: (el) => { S.sort = el.dataset.k; S.lim = 120; renderList(); },
   filtOpen: () => openFilters(),
   filtClear: () => { S.cat = S.firm = S.bina = S.zone = S.src = ""; renderSelects(); renderList(); },
