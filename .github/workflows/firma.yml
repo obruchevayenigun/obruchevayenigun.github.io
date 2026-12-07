@@ -3,16 +3,12 @@ name: Firma ekle
 on:
   workflow_dispatch:
     inputs:
-      firma:
-        description: "Firma adı"
+      firmalar:
+        description: 'Ad1,Ad2'
         required: true
-      bizim:
-        description: "Bizim firma mı? (evet / hayir)"
-        required: true
-        default: "hayir"
 
 jobs:
-  ekle:
+  ata:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,5 +21,4 @@ jobs:
       - run: node bildirim/firma.mjs
         env:
           FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
-          FIRMA: ${{ inputs.firma }}
-          BIZIM: ${{ inputs.bizim }}
+          FIRMALAR: ${{ inputs.firmalar }}
