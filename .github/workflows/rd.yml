@@ -1,0 +1,19 @@
+name: РД сводка
+
+on:
+  workflow_dispatch:
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bildirim
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd bildirim && npm install --no-audit --no-fund --loglevel=error
+      - run: node bildirim/rd.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
