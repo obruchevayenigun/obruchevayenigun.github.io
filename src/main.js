@@ -330,16 +330,15 @@ const lateDays = (i) => (i.termin ? Math.floor((Date.now() - Date.parse(i.termin
 const lastH = (i) => (i.gecmis || [])[(i.gecmis || []).length - 1] || {};
 const recent = (iso, days) => iso && Date.now() - Date.parse(iso) < days * DAY;
 // Сводка по разделам РД (panel başlığında açılır tablo): kategori + metinden otomatik
-const RD = [["kj", "КЖ, КМ"], ["ar", "АР"], ["tx", "ТХ"], ["ai", "АИ"], ["vis", "ВИС"], ["pr", "Прочее (ОТ, ППР, территория)"]];
+const RD = [["kj", "КЖ, КМ"], ["ar", "АР"], ["ovk", "ОВ, ВК"], ["el", "Электрика"], ["pr", "Прочее (ОТ, ППР, территория)"]];
 const gOpen = () => { try { return localStorage.getItem("uy-goz") !== "0"; } catch { return true; } };
 function rdOf(i) {
   if (i.rd) return i.rd;
   const c = i.kategori || "", tx = [i.baslik, i.aciklama].join(" ");
-  if (c === "Elektrik / Mekanik" || /ЭОМ|электр|кабел|освещ|слаботоч|АПС|\bОВ\b|\bВК\b|трубопров|вентиляц|отоплен|канализ|водопровод|ИТП|насос/i.test(tx)) return "vis";
-  if (/лифт|мусоропровод|технолог/i.test(tx)) return "tx";
+  if (/ЭОМ|электр|кабел|освещ|слаботоч|АПС|\bСС\b|щит|розет|заземл|УЭРВ/i.test(tx)) return "el";
+  if (c === "Elektrik / Mekanik" || /\bОВ\b|\bВК\b|трубопров|вентиляц|отоплен|канализ|водопровод|ИТП|насос|лифт|мусоропровод/i.test(tx)) return "ovk";
   if (/^(Betonarme|Donatı|Kalıp|Kalite)/.test(c)) return "kj";
-  if (c === "Duvar / Kladka" || c === "İzolasyon" || /кладк|газоблок|кровл|гидроизол|фасад/i.test(tx)) return "ar";
-  if (c === "Cephe / İnce iş" || /отделк|штукатур|окраск|плитк|стяжк|шпатл|интерьер/i.test(tx)) return "ai";
+  if (c === "Duvar / Kladka" || c === "İzolasyon" || c === "Cephe / İnce iş" || /кладк|газоблок|кровл|гидроизол|фасад|отделк|штукатур|окраск|плитк|стяжк|шпатл/i.test(tx)) return "ar";
   if (/бетон|арматур|опалуб|монолит|металлоконстр/i.test(tx)) return "kj";
   return "pr";
 }
