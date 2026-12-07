@@ -348,8 +348,9 @@ function renderGrp(pool) {
   const all = cnt(pool);
   const cell = (v, cls) => `<td class="${cls}">${v}</td>`;
   const rows = RD.map(([k, ad]) => ({ k, ad, c: cnt(pool.filter((i) => rdOf(i) === k)) })).filter((r) => r.c.t || r.k !== "pr");
-  el.innerHTML = `<div class="gtw"><table class="gtab" lang="ru"><thead><tr><th>Сводка по разделам РД</th><th class="t">Всего<b>${all.t}</b></th><th class="k">Закрыто<b>${all.k}</b></th><th class="c">На проверке<b>${all.c}</b></th><th class="a">На устранении замечаний<b>${all.a}</b></th><th class="l">Просрочено<b>${all.l}</b></th></tr></thead><tbody>
-    ${rows.map((r) => `<tr data-a="dkSet" data-k="rd_${r.k}" class="${S.dk === "rd_" + r.k ? "sel" : ""}"><th>${esc(r.ad)}</th>${cell(r.c.t, "t")}${cell(r.c.k, "k")}${cell(r.c.c, "c")}${cell(r.c.a, "a")}${cell(r.c.l, "l")}</tr>`).join("")}
+  el.innerHTML = `<div class="gtw"><table class="gtab" lang="ru"><thead><tr><th>Сводка по разделам РД</th><th class="t">Всего</th><th class="k">Закрыто</th><th class="c">На проверке</th><th class="a">На устранении замечаний</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr data-a="dkSet" data-k="rd_${r.k}" class="${S.dk === "rd_" + r.k ? "sel" : ""}"><th>${esc(r.ad)}</th>${cell(r.c.t, "t")}${cell(r.c.k, "k")}${cell(r.c.c, "c")}${cell(r.c.a, "a")}</tr>`).join("")}
+    <tr class="tot"><th>Итого</th>${cell(all.t, "t")}${cell(all.k, "k")}${cell(all.c, "c")}${cell(all.a, "a")}</tr>
   </tbody></table></div>`;
 }
 function renderSide(pool) {
