@@ -37,3 +37,7 @@ const pst = ncr.filter((n) => n.posta);
 console.log("Postadan açılan kayıt:", pst.length, pst.map((n) => "UY-" + String(n.no).padStart(3, "0")).join(" "));
 const hatalar = gel.filter((g) => g.durum === "hata").map((g) => (g.hata || "").slice(0, 80));
 if (hatalar.length) console.log("Hatalar:", hatalar.join(" | "));
+const sonra = lsr.filter((n) => !/^lsr-\d+$/.test(n.id));
+console.log("İçe aktarma dışı LSR kayıtları:", sonra.length, sonra.map((n) => `${n.disNo}@${n.disTarih}`).join(" "));
+const y26 = lsr.filter((n) => String(n.disTarih || "") >= "2026-04-01").map((n) => n.disNo);
+console.log("2026-04 sonrası LSR no:", y26.join(" "));
