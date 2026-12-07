@@ -261,6 +261,7 @@ function viewMain() {
         </div></div>
       <div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</div></div>
       <div class="kpis" id="stats"></div>
+      ${st ? `<details class="gozet" id="gozet"${gOpen() ? " open" : ""}><summary><span>Сводка по разделам РД</span><b class="chv">▾</b></summary><div id="grp"></div></details>` : ""}
     </div>
     <div class="pushban" id="pushBanner" hidden><span>${esc(t("pushAsk"))}</span><button class="primary" type="button" data-a="pushOn">${esc(t("pushOnBtn"))}</button><button type="button" class="link" data-a="pushHide">${esc(t("later"))}</button></div>
     <div class="tbar">
@@ -278,6 +279,7 @@ function viewMain() {
   </div>
   ${st ? `<button class="primary fab mob" type="button" data-a="new">${esc(t("newBtn"))}</button>` : ""}`;
   renderList(); drawPushBanner();
+  $("#gozet")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-goz", e.target.open ? "1" : "0"); } catch {} });
 }
 const ICO = {
   user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
@@ -327,6 +329,30 @@ const DAY = 864e5;
 const lateDays = (i) => (i.termin ? Math.floor((Date.now() - Date.parse(i.termin + "T23:59:59")) / DAY) + 1 : 0);
 const lastH = (i) => (i.gecmis || [])[(i.gecmis || []).length - 1] || {};
 const recent = (iso, days) => iso && Date.now() - Date.parse(iso) < days * DAY;
+// Сводка по разделам РД (panel başlığında açılır tablo): kategori + metinden otomatik
+const RD = [["kj", "КЖ, КМ"], ["ar", "АР"], ["tx", "ТХ"], ["ai", "АИ"], ["vis", "ВИС"], ["pr", "Прочее (ОТ, ППР, территория)"]];
+const gOpen = () => { try { return localStorage.getItem("uy-goz") !== "0"; } catch { return true; } };
+function rdOf(i) {
+  if (i.rd) return i.rd;
+  const c = i.kategori || "", tx = [i.baslik, i.aciklama].join(" ");
+  if (c === "Elektrik / Mekanik" || /ЭОМ|электр|кабел|освещ|слаботоч|АПС|\bОВ\b|\bВК\b|трубопров|вентиляц|отоплен|канализ|водопровод|ИТП|насос/i.test(tx)) return "vis";
+  if (/лифт|мусоропровод|технолог/i.test(tx)) return "tx";
+  if (/^(Betonarme|Donatı|Kalıp|Kalite)/.test(c)) return "kj";
+  if (c === "Duvar / Kladka" || c === "İzolasyon" || /кладк|газоблок|кровл|гидроизол|фасад/i.test(tx)) return "ar";
+  if (c === "Cephe / İnce iş" || /отделк|штукатур|окраск|плитк|стяжк|шпатл|интерьер/i.test(tx)) return "ai";
+  if (/бетон|арматур|опалуб|монолит|металлоконстр/i.test(tx)) return "kj";
+  return "pr";
+}
+function renderGrp(pool) {
+  const el = $("#grp"); if (!el) return;
+  const cnt = (arr) => ({ t: arr.length, k: arr.filter((i) => i.durum === "kapali").length, c: arr.filter((i) => i.durum === "kontrol").length, a: arr.filter((i) => i.durum === "acik").length, l: arr.filter((i) => i.durum !== "kapali" && isLate(i)).length });
+  const all = cnt(pool);
+  const cell = (v, cls) => `<td class="${cls}">${v}</td>`;
+  const rows = RD.map(([k, ad]) => ({ k, ad, c: cnt(pool.filter((i) => rdOf(i) === k)) })).filter((r) => r.c.t || r.k !== "pr");
+  el.innerHTML = `<div class="gtw"><table class="gtab" lang="ru"><thead><tr><th>Сводка по разделам РД</th><th class="t">Всего<b>${all.t}</b></th><th class="k">Закрыто<b>${all.k}</b></th><th class="c">На проверке<b>${all.c}</b></th><th class="a">На устранении замечаний<b>${all.a}</b></th><th class="l">Просрочено<b>${all.l}</b></th></tr></thead><tbody>
+    ${rows.map((r) => `<tr data-a="dkSet" data-k="rd_${r.k}" class="${S.dk === "rd_" + r.k ? "sel" : ""}"><th>${esc(r.ad)}</th>${cell(r.c.t, "t")}${cell(r.c.k, "k")}${cell(r.c.c, "c")}${cell(r.c.a, "a")}${cell(r.c.l, "l")}</tr>`).join("")}
+  </tbody></table></div>`;
+}
 function renderSide(pool) {
   const el = $("#side"); if (!el) return;
   const own = firmList(true).find((f) => f.bizim)?.id || "";
@@ -381,6 +407,7 @@ function qMatcher() {
 const zoneOk = (i) => (!S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone)) && (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina));
 const extraOk = (i) => {
   const k = S.dk; if (!k) return true;
+  if (k.startsWith("rd_")) return rdOf(i) === k.slice(3);
   if (k === "posta") return i.posta && i.durum === "acik" && (i.gecmis || []).length === 1 && recent(i.guncelleme, 3);
   if (k === "fix") return i.durum === "kontrol" && !i.lsrAkt?.t;
   if (k === "lsrw") return i.durum === "kontrol" && i.lsrAkt?.t;
@@ -434,7 +461,7 @@ function renderList() {
   const qm = qMatcher();
   const srcOk = (i) => !S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR");
   const pool = S.items.filter((i) => (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina)) && (!S.cat || i.kategori === S.cat) && srcOk(i) && qm(i));
-  if (S.ready) renderSide(pool);
+  if (S.ready) { renderSide(pool); renderGrp(pool); }
   renderChips();
   const base = S.items.filter((i) => zoneOk(i) && (!S.cat || i.kategori === S.cat) && (!S.firm || i.firmaId === S.firm) && srcOk(i) && qm(i) && extraOk(i));
   const n = (f) => base.filter(f).length;

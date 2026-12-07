@@ -284,3 +284,30 @@ details.scard>summary.ch::after{position:absolute;right:2px;top:0}
 .sbtn{min-height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:500;color:var(--mute);background:var(--card)}
 .sbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .star{display:inline-block;font-size:20px;line-height:1;color:#b9c0cb;margin-right:6px;padding:2px 4px 4px 0;vertical-align:-2px;cursor:pointer}.star.on{color:#e0a100}
+
+/* Енигюн iş grupları özeti (hero içinde, açılır) */
+.gozet{margin-top:10px;border:1px solid rgba(255,255,255,.18);border-radius:12px;background:rgba(255,255,255,.08);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.gozet>summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;padding:9px 12px;color:#fff;font-weight:600;font-size:14px}
+.gozet>summary::-webkit-details-marker{display:none}
+.gozet .chv{transition:transform .2s;font-size:16px}.gozet[open] .chv{transform:rotate(180deg)}
+.gtw{overflow-x:auto;padding:0 8px 10px}
+.gtab{width:100%;border-collapse:separate;border-spacing:0;font:400 14px Roboto,system-ui,sans-serif;color:#fff;background:rgba(255,255,255,.96);color:var(--ink);border-radius:8px;overflow:hidden}
+.gtab th,.gtab td{padding:7px 10px;border-bottom:1px solid #e3e7ec;text-align:center;white-space:nowrap}
+.gtab thead th{background:#1f3a5a;color:#fff;font-weight:600;font-size:13px}
+.gtab thead th:first-child,.gtab tbody th{text-align:left}
+.gtab thead th.k{background:#2f7d4f}.gtab thead th.c{background:#2f5d8c}.gtab thead th.a{background:#a0582a}.gtab thead th.l{background:#4b5563}
+.gtab tbody th{font-weight:500}
+.gtab tr.own th,.gtab tr.own td{font-weight:700;background:#eef3f8}
+.gtab tr.sub th{padding-left:24px}
+.gtab tr.sep td{text-align:left;font-size:12px;color:var(--mute);background:#f7f8fa;padding:5px 10px}
+.gtab tbody tr[data-a]{cursor:pointer}.gtab tbody tr[data-a]:hover th,.gtab tbody tr[data-a]:hover td{background:#e8f0f8}
+.gtab tr.sel th,.gtab tr.sel td{background:#dce8f5}
+.gtab td.t{font-weight:600}.gtab td.l{color:var(--red)}.gtab td i{color:#b8c0ca;font-style:normal}
+.gtab tr.dis th{color:var(--mute)}
+@media (max-width:520px){.gtab{font-size:12px}.gtab th,.gtab td{padding:6px 5px}.gtab tr.sub th{padding-left:12px}.gtab thead th{font-size:11px;white-space:normal}}
+.gtab tbody th{color:var(--ink)}.gtab tr.sub th{color:#3b4654}.gtab tr.dis th{color:var(--mute)}
+.gtab thead th b{display:block;font-size:15px;margin-top:1px}
+.gtab thead th{vertical-align:middle;line-height:1.2}
+.gtab thead th:first-child{background:#1f3a5a;font-size:14px}
+.gtab tbody th{font-weight:600}
+@media (max-width:520px){.gtw{padding:0 6px 8px}.gtab{table-layout:fixed;font-size:11.5px}.gtab th,.gtab td{white-space:normal;padding:5px 3px}.gtab thead th{font-size:9.5px;font-weight:500;hyphens:auto;-webkit-hyphens:auto;letter-spacing:-.2px}.gtab thead th b{font-size:13px}.gtab thead th:first-child{width:34%;font-size:11px}.gtab tbody th{padding-left:6px}}
