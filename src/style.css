@@ -284,19 +284,3 @@ details.scard>summary.ch::after{position:absolute;right:2px;top:0}
 .sbtn{min-height:30px;padding:0 10px;border-radius:15px;font-size:13px;font-weight:500;color:var(--mute);background:var(--card)}
 .sbtn[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .star{display:inline-block;font-size:20px;line-height:1;color:#b9c0cb;margin-right:6px;padding:2px 4px 4px 0;vertical-align:-2px;cursor:pointer}.star.on{color:#e0a100}
-
-/* Енигюн iş grupları */
-.grp{margin:4px 0 2px}
-.grpc .ch .gtot{font-weight:400;font-size:14px;color:var(--mute)}.grpc .ch .gtot b{color:var(--red);font-size:18px}
-.gtiles{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
-.gtile{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:0;padding:9px 10px 12px;border:1px solid var(--line);border-left:4px solid var(--gc,#2f5d7c);border-radius:10px;background:var(--card);color:var(--ink);text-align:left;font:400 13px Roboto,system-ui,sans-serif}
-.gtile .gn{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
-.gtile b{font-size:26px;line-height:1.1;font-weight:600;color:var(--gc,#2f5d7c)}
-.gtile .gl{font-size:12px;color:var(--red)}
-.gtile i{position:absolute;left:0;bottom:0;height:4px;background:var(--gc,#2f5d7c);opacity:.55}
-.gtile.sel{background:rgba(47,93,124,.12);border-color:var(--gc)}
-.g-kaba{--gc:#6b7280}.g-ince{--gc:#b7791f}.g-elektrik{--gc:#d69e2e}.g-mekanik{--gc:#2b6cb0}.g-izolasyon{--gc:#2c7a7b}.g-proje{--gc:#6b46c1}.g-cevre{--gc:#2f855a}
-.goth{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;font-size:14px;color:var(--mute)}
-.goth .chip b{margin-left:4px}
-@media (max-width:900px){.gtiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media (max-width:520px){.gtiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.gtile{padding:6px 6px 9px;font-size:11px;border-left-width:3px}.gtile b{font-size:20px}.gtile .gl{font-size:10px}}

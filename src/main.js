@@ -271,7 +271,6 @@ function viewMain() {
       ${st ? `<button type="button" class="primary" data-a="new">${ICO.plus}<span>${esc(t("newShort"))}</span></button>` : ""}
     </div>
     <div class="chips" id="chips"></div>
-    ${st ? `<div class="grp" id="grp"></div>` : ""}
     <div class="dash${st ? "" : " solo"}">
       ${st ? `<aside class="side" id="side"></aside>` : ""}
       <section class="mainc"><div class="tabs" id="tabs"></div><div class="sortbar" id="sortbar"></div><div class="list" id="list"></div></section>
@@ -328,39 +327,6 @@ const DAY = 864e5;
 const lateDays = (i) => (i.termin ? Math.floor((Date.now() - Date.parse(i.termin + "T23:59:59")) / DAY) + 1 : 0);
 const lastH = (i) => (i.gecmis || [])[(i.gecmis || []).length - 1] || {};
 const recent = (iso, days) => iso && Date.now() - Date.parse(iso) < days * DAY;
-// Енигюн iş grupları (panel görseli): kategori + metinden otomatik
-const GRUPLAR = ["kaba", "ince", "elektrik", "mekanik", "izolasyon", "proje", "cevre"];
-const DIGER_FIRMALAR = ["ПП+", "Mobil"];
-function grupOf(i) {
-  if (i.grup) return i.grup;
-  const c = i.kategori || "", tx = [i.baslik, i.aciklama].join(" ");
-  if (c === "İzolasyon") return "izolasyon";
-  if (c === "Elektrik / Mekanik") return /ЭОМ|электр|кабел|освещ|щит|АПС|слаботоч|розет|заземл|УЭРВ|ЩМ|elektrik/i.test(tx) ? "elektrik" : "mekanik";
-  if (c === "Proje uyumsuzluğu" || i.bolge === "ppr" || i.bolge === "pto") return "proje";
-  if (c === "Düzen / Temizlik" || c === "İSG (iş güvenliği)") return "cevre";
-  if (c === "Cephe / İnce iş") return "ince";
-  if (/^(Betonarme|Donatı|Kalıp|Duvar|Kalite)/.test(c)) return "kaba";
-  if (/гидроизол|пароизол|теплоизол|кровл/i.test(tx)) return "izolasyon";
-  if (/ЭОМ|электр|кабел|освещ|слаботоч/i.test(tx)) return "elektrik";
-  if (/\bОВ\b|\bВК\b|трубопров|вентиляц|отоплен|канализ|лифт|насос|водопровод/i.test(tx)) return "mekanik";
-  if (/ППР|ПТО|исполнительн|документац|проект/i.test(tx)) return "proje";
-  if (/мусор|снег|мойк|огражден|благоустр|охран|пожар|склад/i.test(tx)) return "cevre";
-  if (/отделк|штукатур|фасад|окраск|плитк|стяжк|шпатл/i.test(tx)) return "ince";
-  return "kaba";
-}
-function renderGrp(pool) {
-  const el = $("#grp"); if (!el) return;
-  const own = firmList(true).find((f) => f.bizim)?.id || "";
-  const op = pool.filter((i) => i.durum !== "kapali");
-  const mine = op.filter((i) => i.firmaId && i.firmaId === own);
-  const g = Object.fromEntries(GRUPLAR.map((k) => [k, { a: 0, l: 0 }]));
-  for (const i of mine) { const x = g[grupOf(i)] || g.kaba; x.a++; if (isLate(i)) x.l++; }
-  const max = Math.max(1, ...GRUPLAR.map((k) => g[k].a));
-  const others = firmList(true).filter((f) => DIGER_FIRMALAR.some((n) => nrm(n) === nrm(f.ad)));
-  el.innerHTML = `<div class="scard grpc"><div class="ch"><span>${esc(S.firms[own]?.ad || "Енигюн")} · ${esc(t("grpT"))}</span><span class="gtot"><b class="o">${mine.length}</b> ${esc(t("ozOpen"))}</span></div>
-    <div class="gtiles">${GRUPLAR.map((k) => `<button type="button" class="gtile g-${k}${S.dk === "g_" + k ? " sel" : ""}" data-a="dkSet" data-k="g_${k}"><span class="gn">${esc(t("g_" + k))}</span><b>${g[k].a}</b><span class="gl">${g[k].l ? esc(t("grpLate", g[k].l)) : "&nbsp;"}</span><i style="width:${Math.round((g[k].a / max) * 100)}%"></i></button>`).join("")}</div>
-    <div class="goth"><span>${esc(t("grpOther"))}</span>${(others.length ? others : DIGER_FIRMALAR.map((ad) => ({ id: "", ad }))).map((f) => { const n = f.id ? op.filter((i) => i.firmaId === f.id).length : 0; return `<button type="button" class="chip${S.firm && S.firm === f.id ? " sel" : ""}" ${f.id ? `data-a="ozFirm" data-id="${esc(f.id)}"` : "disabled"}>${esc(f.ad)} <b>${n}</b></button>`; }).join("")}</div></div>`;
-}
 function renderSide(pool) {
   const el = $("#side"); if (!el) return;
   const own = firmList(true).find((f) => f.bizim)?.id || "";
@@ -415,7 +381,6 @@ function qMatcher() {
 const zoneOk = (i) => (!S.zone || (S.zone === "-" ? !zoneOf(i) : zoneOf(i) === S.zone)) && (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina));
 const extraOk = (i) => {
   const k = S.dk; if (!k) return true;
-  if (k.startsWith("g_")) { const own = firmList(true).find((f) => f.bizim)?.id || ""; return i.firmaId === own && grupOf(i) === k.slice(2); }
   if (k === "posta") return i.posta && i.durum === "acik" && (i.gecmis || []).length === 1 && recent(i.guncelleme, 3);
   if (k === "fix") return i.durum === "kontrol" && !i.lsrAkt?.t;
   if (k === "lsrw") return i.durum === "kontrol" && i.lsrAkt?.t;
@@ -469,7 +434,7 @@ function renderList() {
   const qm = qMatcher();
   const srcOk = (i) => !S.src || (S.src === "LSR" ? i.kaynak === "LSR" : i.kaynak !== "LSR");
   const pool = S.items.filter((i) => (!S.bina || (S.bina === "-" ? !binaOf(i) : binaOf(i) === S.bina)) && (!S.cat || i.kategori === S.cat) && srcOk(i) && qm(i));
-  if (S.ready) { renderSide(pool); renderGrp(pool); }
+  if (S.ready) renderSide(pool);
   renderChips();
   const base = S.items.filter((i) => zoneOk(i) && (!S.cat || i.kategori === S.cat) && (!S.firm || i.firmaId === S.firm) && srcOk(i) && qm(i) && extraOk(i));
   const n = (f) => base.filter(f).length;
