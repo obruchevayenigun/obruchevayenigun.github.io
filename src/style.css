@@ -312,3 +312,5 @@ details.scard>summary.ch::after{position:absolute;right:2px;top:0}
 .gtab tbody th{font-weight:600}
 @media (max-width:520px){.gtw{padding:0 6px 8px}.gtab{table-layout:fixed;font-size:11.5px}.gtab th,.gtab td{white-space:normal;padding:5px 3px}.gtab thead th{font-size:9.5px;font-weight:500;hyphens:auto;-webkit-hyphens:auto;letter-spacing:-.2px}.gtab thead th b{font-size:13px}.gtab thead th:first-child{width:34%;font-size:11px}.gtab tbody th{padding-left:6px}}
 .gtab tr.tot th,.gtab tr.tot td{font-weight:700;background:#dfe6ee;border-top:2px solid #1f3a5a;border-bottom:0}
+.bdg.p{background:#fdeedd;color:#9a4b12;border-color:#f3c99c}
+.seg{flex-wrap:wrap}

@@ -3,10 +3,10 @@ export const KATEGORI = ["Betonarme / Beton", "Donatı", "Kalıp", "Duvar / Klad
 export const KAT_RU = { "Betonarme / Beton": "Бетонные работы", "Donatı": "Армирование", "Kalıp": "Опалубка", "Duvar / Kladka": "Кладка", "İSG (iş güvenliği)": "Охрана труда и ТБ", "Kalite / Tolerans": "Качество / допуски", "Düzen / Temizlik": "Порядок и чистота на площадке", "Elektrik / Mekanik": "Электрика / инженерные системы", "Cephe / İnce iş": "Фасад / отделка", "İzolasyon": "Изоляция / гидроизоляция", "Proje uyumsuzluğu": "Несоответствие проекту", "Diğer": "Прочее" };
 export const ONEM = ["Düşük", "Orta", "Yüksek", "Kritik"];
 export const SEV_RU = { "Düşük": "Низкая", "Orta": "Средняя", "Yüksek": "Высокая", "Kritik": "Критическая" };
-export const DURUMLAR = ["acik", "kontrol", "kapali"];
+export const DURUMLAR = ["acik", "kismen", "kontrol", "kapali"];
 export const DUR = {
-  tr: { acik: "Açık", kontrol: "Kontrol bekliyor", kapali: "Kapatıldı" },
-  ru: { acik: "Открыто", kontrol: "На проверке", kapali: "Устранено" },
+  tr: { acik: "Açık", kismen: "Kısmen kapatıldı", kontrol: "Kontrol bekliyor", kapali: "Kapatıldı" },
+  ru: { acik: "Открыто", kismen: "Устранено частично", kontrol: "На проверке", kapali: "Устранено" },
 };
 const ROL = { tr: { admin: "Admin", sef: "Şef / mühendis", taseron: "Taşeron", lsr: "ЛСР технадзор", bot: "Posta botu (Outlook)" }, ru: { admin: "Администратор", sef: "Начальник / инженер", taseron: "Подрядчик", lsr: "Технадзор ЛСР", bot: "Почтовый бот (Outlook)" } };
 
@@ -21,7 +21,7 @@ const I = {
     gorev: "Görevi", phGorev: "Örn. Начальник участка",
     noAccessTitle: "Erişim yok", noAccessText: "Bu hesap için yetki tanımlanmamış. Adminden seni eklemesini iste.", inactiveText: "Hesabın pasif yapılmış. Adminle görüş.",
     logout: "Çıkış yap", profile: "Profil", adminPanel: "Admin paneli", excel: "Excel",
-    st_acik: "Açık", st_kontrol: "Kontrol bekliyor", st_gec: "Termini geçmiş", st_kapali: "Kapatıldı",
+    st_acik: "Açık", st_kismen: "Kısmen kapatıldı", st_kontrol: "Kontrol bekliyor", st_gec: "Termini geçmiş", st_kapali: "Kapatıldı",
     search: "Ara: no, yer, firma, açıklama…", allCat: "Tüm kategoriler", allFirm: "Tüm firmalar", newBtn: "+ Yeni uygunsuzluk",
     noMatch: "Bu filtreye uyan kayıt yok.", emptyStaff: "İlk uygunsuzluğu aşağıdaki kırmızı düğmeyle aç.", emptyTas: "Firmanıza açılmış uygunsuzluk yok.",
     noPhotoShort: "Foto yok", terminShort: "Termin", gecikti: "gecikti", pending: "gönderilmedi", noPending: "UY-…",
@@ -83,7 +83,7 @@ const I = {
     gorev: "Должность", phGorev: "Напр. Начальник участка",
     noAccessTitle: "Нет доступа", noAccessText: "Для этого аккаунта не назначены права. Попросите администратора добавить вас.", inactiveText: "Ваш аккаунт отключён. Обратитесь к администратору.",
     logout: "Выйти", profile: "Профиль", adminPanel: "Администрирование", excel: "Excel",
-    st_acik: "Открыто", st_kontrol: "На проверке", st_gec: "Просрочено", st_kapali: "Устранено",
+    st_acik: "Открыто", st_kismen: "Устранено частично", st_kontrol: "На проверке", st_gec: "Просрочено", st_kapali: "Устранено",
     search: "Поиск: №, место, организация, описание…", allCat: "Все категории", allFirm: "Все организации", newBtn: "+ Новое несоответствие",
     noMatch: "Нет записей по этому фильтру.", emptyStaff: "Откройте первое несоответствие красной кнопкой внизу.", emptyTas: "Для вашей организации несоответствий нет.",
     noPhotoShort: "Нет фото", terminShort: "Срок", gecikti: "просрочено", pending: "не отправлено", noPending: "UY-…",

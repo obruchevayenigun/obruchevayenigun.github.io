@@ -344,7 +344,7 @@ function rdOf(i) {
 }
 function renderGrp(pool) {
   const el = $("#grp"); if (!el) return;
-  const cnt = (arr) => ({ t: arr.length, k: arr.filter((i) => i.durum === "kapali").length, c: arr.filter((i) => i.durum === "kontrol").length, a: arr.filter((i) => i.durum === "acik").length, l: arr.filter((i) => i.durum !== "kapali" && isLate(i)).length });
+  const cnt = (arr) => ({ t: arr.length, k: arr.filter((i) => i.durum === "kapali").length, c: arr.filter((i) => i.durum === "kontrol").length, a: arr.filter((i) => i.durum === "acik" || i.durum === "kismen").length, l: arr.filter((i) => i.durum !== "kapali" && isLate(i)).length });
   const all = cnt(pool);
   const cell = (v, cls) => `<td class="${cls}">${v}</td>`;
   const rows = RD.map(([k, ad]) => ({ k, ad, c: cnt(pool.filter((i) => rdOf(i) === k)) })).filter((r) => r.c.t || r.k !== "pr");
@@ -445,7 +445,7 @@ async function listPdf(btn) {
     }
     if (span) span.textContent = "…";
     const b64 = await imagesToPdf(imgsAll);
-    const tab = { "": t("tabAll"), acik: t("st_acik"), kontrol: t("st_kontrol"), gec: t("st_gec"), kapali: t("st_kapali"), fav: t("tabFav") }[S.filt] || "";
+    const tab = { "": t("tabAll"), acik: t("st_acik"), kismen: t("st_kismen"), kontrol: t("st_kontrol"), gec: t("st_gec"), kapali: t("st_kapali"), fav: t("tabFav") }[S.filt] || "";
     await saveAndShare(`Предписания — ${tab} — ${fmt(today())} (${rows.length}).pdf`.replace(/[\\/:*?"<>|]/g, "-"), b64, "application/pdf");
   } catch (e) { console.error(e); toast(t("pdfErr")); }
   btn.disabled = false; if (span) span.textContent = old;
@@ -453,6 +453,7 @@ async function listPdf(btn) {
 function badgeOf(i) {
   if (i.durum === "kapali") return `<span class="bdg g">${esc(durN("kapali"))}</span>`;
   if (i.durum === "kontrol") return i.lsrAkt?.t ? `<span class="bdg b">${esc(t("bdgLsr"))}</span>` : `<span class="bdg v">${esc(durN("kontrol"))}</span>`;
+  if (i.durum === "kismen") return `<span class="bdg p">${esc(durN("kismen"))}</span>${isLate(i) ? ` <span class="bdg r">${esc(t("dkLate", lateDays(i)))}</span>` : ""}`;
   if (isLate(i)) return `<span class="bdg r">${esc(t("dkLate", lateDays(i)))}</span>`;
   return `<span class="bdg a">${esc(durN("acik"))}</span>`;
 }
@@ -469,7 +470,7 @@ function renderList() {
   const k = [["acik", "o", n((i) => i.durum === "acik"), ""], ["kontrol", "v", n((i) => i.durum === "kontrol"), ""], ["gec", "a", n(isLate), ""], ["kapali", "g", kap, `%${Math.round((kap / tot) * 100)}`]];
   stats.innerHTML = k.map(([f, cls, v, x]) => `<button class="kpi ${cls}" type="button" data-a="filt" data-f="${f}" aria-pressed="${S.filt === f}"><span>${esc(t("st_" + f))}</span><b>${S.ready ? v : "–"}${x && S.ready ? ` <small>${x}</small>` : ""}</b></button>`).join("");
   const tabs = $("#tabs");
-  if (tabs) tabs.innerHTML = [["", t("tabAll"), base.length], ["acik", t("st_acik"), n((i) => i.durum === "acik")], ["kontrol", t("st_kontrol"), n((i) => i.durum === "kontrol")], ["gec", t("st_gec"), n(isLate)], ["kapali", t("st_kapali"), kap], ["fav", "★ " + t("tabFav"), base.filter((i) => isFav(i._id)).length]]
+  if (tabs) tabs.innerHTML = [["", t("tabAll"), base.length], ["acik", t("st_acik"), n((i) => i.durum === "acik")], ["kismen", t("st_kismen"), n((i) => i.durum === "kismen")], ["kontrol", t("st_kontrol"), n((i) => i.durum === "kontrol")], ["gec", t("st_gec"), n(isLate)], ["kapali", t("st_kapali"), kap], ["fav", "★ " + t("tabFav"), base.filter((i) => isFav(i._id)).length]]
     .map(([f, l, v]) => `<button type="button" class="tab" data-a="tab" data-f="${f}" aria-pressed="${S.filt === f}">${esc(l)} <small>${S.ready ? v : ""}</small></button>`).join("")
     + (S.dk ? `<button type="button" class="chip" data-a="dkSet" data-k="">${esc(t("dk_" + S.dk))}${ICO.x}</button>` : "");
   const order = { Kritik: 0, "Yüksek": 1, Orta: 2, "Düşük": 3 }, dOrder = { kontrol: 0, acik: 1, kapali: 2 };
@@ -631,10 +632,10 @@ function renderDet() {
         <label>${esc(t("statusNote"))}<input id="dNote" placeholder="${esc(t("lsrNotePh"))}"></label>
         <div class="pdfrow"><button class="ok" type="button" data-a="lsrKabul">${esc(t("lsrKabul"))}</button><button type="button" data-a="lsrRed">${esc(t("lsrRed"))}</button></div></div>`;
     }
-    if (tas && i.durum === "acik") return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
+    if (tas && (i.durum === "acik" || i.durum === "kismen")) return D.mode === "fix" ? fixBlock("sendFix", t("sendFix")) : `<button class="primary wide" type="button" data-a="mode2" data-m="fix">${esc(t("iFixed"))}</button>`;
     if (!st) return "";
     if (D.mode === "close") return fixBlock("doClose", t("closeSave"));
-    return `${i.durum === "acik" ? (i.kaynak === "LSR" ? `<button class="ok wide" type="button" data-a="lsrAkt">${esc(t("lsrDirect"))}</button><p class="note">${esc(t("lsrDirectNote"))}</p>` : `<button class="ok wide" type="button" data-a="mode2" data-m="close">${esc(t("closeDirect"))}</button><p class="note">${esc(t("closeDirectNote"))}</p>`) : ""}
+    return `${i.durum === "acik" || i.durum === "kismen" ? (i.kaynak === "LSR" ? `<button class="ok wide" type="button" data-a="lsrAkt">${esc(t("lsrDirect"))}</button><p class="note">${esc(t("lsrDirectNote"))}</p>` : `<button class="ok wide" type="button" data-a="mode2" data-m="close">${esc(t("closeDirect"))}</button><p class="note">${esc(t("closeDirectNote"))}</p>`) : ""}
       ${i.durum === "kontrol" && i.kaynak === "LSR" && i.lsrAkt?.t ? `<div class="pendbox">${esc(t("lsrWait", fmt(i.lsrAkt.tarih)))}</div>` : ""}<div><div class="lbl">${esc(t("changeStatus"))}</div>
       ${i.durum === "kontrol" ? `<div class="pdfrow"><button class="ok" type="button" ${i.kaynak === "LSR" && !i.lsrAkt?.t ? `data-a="lsrAkt"` : `data-a="mode2" data-m="close"`}>${esc(i.kaynak === "LSR" && i.lsrAkt?.t ? t("lsrAccepted") : t("approve"))}</button><button type="button" data-a="setDur" data-d="acik">${esc(t("reject"))}</button></div>`
         : `<div class="seg">${DURUMLAR.map((k) => `<button type="button" data-a="setDur" data-d="${k}" aria-pressed="${i.durum === k}">${esc(durN(k))}</button>`).join("")}</div>`}

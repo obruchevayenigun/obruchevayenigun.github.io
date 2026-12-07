@@ -95,7 +95,7 @@ service cloud.firestore {
       allow update: if isStaff()
         || (isTaseron()
             && resource.data.firmaId == me().firmaId
-            && resource.data.durum == 'acik'
+            && resource.data.durum in ['acik', 'kismen']
             && request.resource.data.durum == 'kontrol'
             && request.resource.data.diff(resource.data).affectedKeys()
                  .hasOnly(['durum', 'duzeltmeNot', 'duzeltmeFoto', 'gecmis', 'guncelleme']))

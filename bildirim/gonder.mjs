@@ -83,7 +83,7 @@ for (const u of users) {
 }
 
 // 3) Termin geçenler (her kayıt için bir kez)
-const openSnap = await db.collection("ncr").where("durum", "in", ["acik", "kontrol"]).get();
+const openSnap = await db.collection("ncr").where("durum", "in", ["acik", "kismen", "kontrol"]).get();
 for (const d of openSnap.docs) {
   const n = { id: d.id, ...d.data() };
   if (!n.termin || n.termin >= today || n.bild?.gec === n.termin) continue;
