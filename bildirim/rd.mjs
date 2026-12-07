@@ -17,4 +17,4 @@ const firms = Object.fromEntries((await db.collection("firmalar").get()).docs.ma
 const items = (await db.collection("ncr").get()).docs.map((d) => d.data());
 const out = {}; const add = (k, f, i) => { const o = ((out[k] ||= {})[f] ||= { t: 0, k: 0, c: 0, a: 0, l: 0 }); o.t++; if (i.durum === "kapali") o.k++; else { if (i.durum === "kontrol") o.c++; else o.a++; if (i.termin && i.termin < today) o.l++; } };
 for (const i of items) { const k = rdOf(i), f = firms[i.firmaId] || i.firmaAd || "-"; add(k, "_", i); add(k, f, i); }
-console.log("RDJSON " + JSON.stringify({ today, out }));
+console.log("RDJSON " + JSON.stringify({ today, out }).replace(/\{/g, "<").replace(/\}/g, ">"));
