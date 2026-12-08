@@ -400,6 +400,8 @@ const nrm = (x) => String(x || "").toLowerCase().replace(/[^0-9a-zа-яё]/g, ""
 function qMatcher() {
   const q = S.q.trim().toLocaleLowerCase(), qn = nrm(q);
   if (!q) return () => true;
+  const um = q.match(/^uy[\s-]*0*(\d+)$/);
+  if (um) return (i) => String(i.no || "") === um[1];
   if (qn && S.items.some((x) => x.disNo && nrm(x.disNo) === qn)) return (i) => nrm(i.disNo) === qn;
   return (i) => [noStr(i), i.disNo ? "ЛСР " + i.disNo : "", i.baslik, i.blok, i.kat, i.aks, i.firmaAd, i.aciklama, i.kategori, catN(i.kategori)].join(" ").toLocaleLowerCase().includes(q)
     || (qn.length >= 3 && nrm(i.disNo).includes(qn));
