@@ -412,3 +412,5 @@ h1,h2,.phero h1,.scard .ch,.gozet>summary span{font-family:"Space Grotesk",Inter
 .sidecol .gtab thead th{font-size:10.5px;font-weight:600;line-height:1.15;hyphens:auto;-webkit-hyphens:auto}
 .sidecol .gtab thead th:first-child,.sidecol .gtab tbody th{width:34%}
 @media(max-width:959px){.tbar .qbox{flex:1 1 150px}}
+.barr{display:flex;gap:8px;align-items:center}.barr button{display:inline-flex;align-items:center;gap:6px;padding:0 12px}.barr svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:400px){.barr button span{display:none}}

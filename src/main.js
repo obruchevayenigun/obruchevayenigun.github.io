@@ -677,7 +677,7 @@ function renderDet() {
         : `<div class="seg">${DURUMLAR.map((k) => `<button type="button" data-a="setDur" data-d="${k}" aria-pressed="${i.durum === k}">${esc(durN(k))}</button>`).join("")}</div>`}
       <label class="mt">${esc(t("statusNote"))}<input id="dNote" placeholder="${esc(t("phStatusNote"))}"></label></div>`;
   })();
-  s.innerHTML = `${bar(noStr(i), st ? `<button type="button" data-a="edit">${esc(t("edit"))}</button>` : "")}
+  s.innerHTML = `${bar(noStr(i), `<span class="barr">${(i.fotolar || []).length ? `<button type="button" data-a="recPdf" title="${esc(t("recPdfT"))}">${ICO.doc}<span>PDF</span></button>` : ""}${st ? `<button type="button" data-a="edit">${esc(t("edit"))}</button>` : ""}</span>`)}
   <div class="form">
     <h2 class="dtitle"><span class="star${isFav(i._id) ? " on" : ""}" role="button" aria-label="${esc(t("favT"))}" data-a="fav" data-id="${esc(i._id)}">${isFav(i._id) ? "★" : "☆"}</span>${esc(tr(i.baslik))}</h2>
     ${i._pending ? `<div class="pendbox">${esc(t("pendingLong"))}</div>` : ""}
@@ -1329,6 +1329,20 @@ const A = {
   new: () => openForm(null),
   det: (el) => openDet(el.dataset.id),
   edit: () => { const i = S.items.find((x) => x._id === curId); if (i) openForm(i); },
+  recPdf: async (el) => {
+    const i = S.items.find((x) => x._id === curId); if (!i) return;
+    const ph = i.fotolar || []; if (!ph.length) { toast(t("listPdfNone")); return; }
+    if (!navigator.onLine) { toast(t("needOnline")); return; }
+    const sp = el.querySelector("span"), old = sp?.textContent; el.disabled = true; if (sp) sp.textContent = "…";
+    try {
+      // yalnızca uygunsuzluk / предписание sayfaları — kapanış aktı ve düzeltme fotoğrafları dahil değil
+      const imgs = (await Promise.all(ph.map((p) => fullPhoto(i._id, p)))).filter(Boolean);
+      const b64 = await imagesToPdf(imgs);
+      const ad = (i.disNo ? `ЛСР ${i.disNo}` : noStr(i)) + (yer(i) ? " — " + yer(i) : "");
+      await saveAndShare(`${ad}.pdf`.replace(/[\\/:*?"<>|]/g, "-").slice(0, 120), b64, "application/pdf");
+    } catch (e) { console.error(e); toast(t("pdfErr")); }
+    el.disabled = false; if (sp) sp.textContent = old;
+  },
   onem: (el) => { F.onem = el.dataset.o; drawOnem(); },
   async addPhoto() { if (F.photos.length >= 6) { toast(t("maxPhotos")); return; } F.photos.push(...(await newPhotos()).slice(0, 6 - F.photos.length)); drawFormPhotos(); },
   rmPhoto: (el) => { const [p] = F.photos.splice(+el.dataset.k, 1); if (p && !p.isNew) F.removed.push(p.id); drawFormPhotos(); },
