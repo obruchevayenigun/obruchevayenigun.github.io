@@ -1,0 +1,24 @@
+name: ЛСР ara
+
+on:
+  workflow_dispatch:
+    inputs:
+      nos:
+        description: 'No1,No2'
+        required: true
+
+jobs:
+  ata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bildirim
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd bildirim && npm install --no-audit --no-fund --loglevel=error
+      - run: node bildirim/ara.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          NOS: ${{ inputs.nos }}
