@@ -252,36 +252,67 @@ const binaName = (k) => BINALAR.find((b) => b[0] === k)?.[1] || t("binaNone");
 const zoneName = (k) => { const z = BOLGELER.find((x) => x.k === k); return z ? [z.ad, z.sor].filter(Boolean).join(" — ") : t("zoneNone"); };
 function viewMain() {
   const st = isStaff();
-  view.innerHTML = `${offBanner()}<div class="wrap wide">
+  const nv = (f, ico, label) => `<button type="button" class="snb" data-a="tab" data-f="${f}">${ico}<span>${esc(label)}</span><small data-cnt="${f || "all"}"></small></button>`;
+  const h = new Date().getHours();
+  const greet = t(h < 12 ? "greetM" : h < 18 ? "greetD" : "greetE");
+  const today = new Date().toLocaleDateString(getLang() === "ru" ? "ru-RU" : "tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const who = S.profile.ad || S.user.email;
+  view.innerHTML = `${offBanner()}<div class="shell">
+  <nav class="snav" aria-label="${esc(t("appName"))}">
+    <div class="snhead"><img class="snlogo" src="img/logo-beyaz.png" alt="Обручева 30"><div class="sntag">${esc(t("appName"))}</div></div>
+    <div class="snm">
+      ${nv("", ICO.grid, t("navPanel"))}
+      ${nv("acik", ICO.warn, t("st_acik"))}
+      ${nv("kismen", ICO.half, t("st_kismen"))}
+      ${nv("kontrol", ICO.ok, t("st_kontrol"))}
+      ${nv("gec", ICO.clock, t("st_gec"))}
+      ${nv("kapali", ICO.check2, t("st_kapali"))}
+      ${nv("fav", ICO.star, t("tabFav"))}
+    </div>
+    <div class="snm">
+      <div class="snsec">${esc(t("navTools"))}</div>
+      ${st ? `<button type="button" class="snb" data-a="excel">${ICO.xls}<span>${esc(t("excel"))}</span></button>` : ""}
+      ${st || isLsr() ? `<button type="button" class="snb" data-a="listPdf">${ICO.doc}<span>PDF</span></button>` : ""}
+      ${isAdmin() ? `<button type="button" class="snb" data-a="admin">${ICO.gear}<span>${esc(t("adminPanel"))}</span></button>` : ""}
+      <button type="button" class="snb" data-a="profile">${ICO.user}<span>${esc(t("profile"))}</span></button>
+    </div>
+    <div class="snuser"><b>${esc(who)}</b><span>${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</span>${langToggle()}</div>
+  </nav>
+  <div class="wrap wide">
     <div class="phero">
       <div class="phtop"><img class="phlogo" src="img/logo-beyaz.png" alt="Обручева 30">
         <div class="phact">${langToggle()}
           <button type="button" class="hico" data-a="profile" aria-label="${esc(t("profile"))}" title="${esc(t("profile"))}">${ICO.user}</button>
           ${isAdmin() ? `<button type="button" class="hico" data-a="admin" aria-label="${esc(t("adminPanel"))}" title="${esc(t("adminPanel"))}">${ICO.gear}<span class="badge" id="pendBadge" hidden></span></button>` : ""}
         </div></div>
-      <div><h1>${esc(t("appName"))}</h1><div class="sub">${esc(S.profile.ad || S.user.email)} · ${esc(rolN(S.profile.rol))}${S.profile.firmaId && S.firms[S.profile.firmaId] ? " · " + esc(S.firms[S.profile.firmaId].ad) : ""}</div></div>
+      <div class="phgreet"><div class="phdate">${esc(today)}</div><h1>${esc(greet)}, ${esc(String(who).split(" ")[0])}</h1><div class="sub">${esc(t("appName"))} · ${esc(rolN(S.profile.rol))}</div></div>
       <div class="kpis" id="stats"></div>
-      ${st ? `<details class="gozet" id="gozet"${gOpen() ? " open" : ""}><summary><span>Сводка по разделам РД</span><b class="chv">▾</b></summary><div id="grp"></div></details>` : ""}
     </div>
     <div class="pushban" id="pushBanner" hidden><span>${esc(t("pushAsk"))}</span><button class="primary" type="button" data-a="pushOn">${esc(t("pushOnBtn"))}</button><button type="button" class="link" data-a="pushHide">${esc(t("later"))}</button></div>
     <div class="tbar">
-      <input id="q" type="search" placeholder="${esc(t("search2"))}" value="${esc(S.q)}" autocomplete="off">
+      <label class="qbox">${ICO.search}<input id="q" type="search" placeholder="${esc(t("search2"))}" value="${esc(S.q)}" autocomplete="off" aria-label="${esc(t("search2"))}"></label>
       <button type="button" data-a="filtOpen" id="filtBtn">${ICO.filter}<span>${esc(t("filtre"))}</span></button>
-      ${st ? `<button type="button" data-a="excel">${ICO.xls}<span>${esc(t("excel"))}</span></button>` : ""}
-      ${st || isLsr() ? `<button type="button" data-a="listPdf" title="${esc(t("listPdfT"))}">${ICO.doc}<span>PDF</span></button>` : ""}
+      ${st ? `<button type="button" class="mobx" data-a="excel">${ICO.xls}<span>${esc(t("excel"))}</span></button>` : ""}
+      ${st || isLsr() ? `<button type="button" class="mobx" data-a="listPdf" title="${esc(t("listPdfT"))}">${ICO.doc}<span>PDF</span></button>` : ""}
       ${st ? `<button type="button" class="primary" data-a="new">${ICO.plus}<span>${esc(t("newShort"))}</span></button>` : ""}
     </div>
     <div class="chips" id="chips"></div>
     <div class="dash${st ? "" : " solo"}">
-      ${st ? `<aside class="side" id="side"></aside>` : ""}
-      <section class="mainc"><div class="tabs" id="tabs"></div><div class="sortbar" id="sortbar"></div><div class="list" id="list"></div></section>
+      ${st ? `<div class="sidecol"><details class="gozet scard" id="gozet"${gOpen() ? " open" : ""}><summary><span>Сводка по разделам РД</span><b class="chv">▾</b></summary><div id="grp"></div></details><aside class="side" id="side"></aside></div>` : ""}
+      <section class="mainc"><div class="lcard"><div class="tabs" id="tabs"></div><div class="sortbar" id="sortbar"></div><div class="list" id="list"></div></div></section>
     </div>
+  </div>
   </div>
   ${st ? `<button class="primary fab mob" type="button" data-a="new">${esc(t("newBtn"))}</button>` : ""}`;
   renderList(); drawPushBanner();
   $("#gozet")?.addEventListener("toggle", (e) => { try { localStorage.setItem("uy-goz", e.target.open ? "1" : "0"); } catch {} });
 }
 const ICO = {
+  grid: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>',
+  half: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>',
+  check2: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="m9 12 2 2 4-4"/></svg>',
+  star: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></svg>',
+  search: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>',
   user: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   gear: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
   filter: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"/></svg>',
@@ -475,6 +506,9 @@ function renderList() {
   if (tabs) tabs.innerHTML = [["", t("tabAll"), base.length], ["acik", t("st_acik"), n((i) => i.durum === "acik")], ["kismen", t("st_kismen"), n((i) => i.durum === "kismen")], ["kontrol", t("st_kontrol"), n((i) => i.durum === "kontrol")], ["gec", t("st_gec"), n(isLate)], ["kapali", t("st_kapali"), kap], ["fav", "★ " + t("tabFav"), base.filter((i) => isFav(i._id)).length]]
     .map(([f, l, v]) => `<button type="button" class="tab" data-a="tab" data-f="${f}" aria-pressed="${S.filt === f}">${esc(l)} <small>${S.ready ? v : ""}</small></button>`).join("")
     + (S.dk ? `<button type="button" class="chip" data-a="dkSet" data-k="">${esc(t("dk_" + S.dk))}${ICO.x}</button>` : "");
+  const cnts = { all: base.length, acik: n((i) => i.durum === "acik"), kismen: n((i) => i.durum === "kismen"), kontrol: n((i) => i.durum === "kontrol"), gec: n(isLate), kapali: kap, fav: base.filter((i) => isFav(i._id)).length };
+  document.querySelectorAll(".snav [data-cnt]").forEach((e) => { e.textContent = S.ready ? cnts[e.dataset.cnt] ?? "" : ""; });
+  document.querySelectorAll(".snav .snb[data-a=tab]").forEach((e) => e.setAttribute("aria-current", String((S.filt || "") === e.dataset.f)));
   const order = { Kritik: 0, "Yüksek": 1, Orta: 2, "Düşük": 3 }, dOrder = { kontrol: 0, acik: 1, kapali: 2 };
   const dt = (i) => i.disTarih || String(i.acilis || "").slice(0, 10);
   const sb = $("#sortbar");
