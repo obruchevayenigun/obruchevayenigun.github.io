@@ -13,5 +13,5 @@ if (want[0] === "*LSR") {
 }
 for (const w of want) {
   const hit = all.filter((i) => i.disNo && (nk(i.disNo) === nk(w) || String(i.disNo).trim() === w));
-  console.log("ARA", w, "=>", hit.length ? hit.map((i) => `${i.id}|${i.disNo}|${i.disTarih}|${i.durum}|${i.no || ""}`).join(" ; ") : "YOK");
+  console.log("ARA", w, "=>", hit.length ? hit.map((i) => `${i.id}|${i.disNo}|${i.disTarih}|${i.durum}|${i.no || ""}|k=${(i.kapanisFoto || []).length}|akt=${(i.kapanisFoto || []).filter((p) => /^lsr\d+a\d+$/.test(String(p.id))).length}|f=${(i.fotolar || []).length}`).join(" ; ") : "YOK");
 }
