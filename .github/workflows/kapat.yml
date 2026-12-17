@@ -1,0 +1,29 @@
+name: ЛСР kapat
+
+on:
+  workflow_dispatch:
+    inputs:
+      liste:
+        description: 'id~tarih~akt;...'
+        required: true
+      dry:
+        description: 'evet = sadece dene'
+        required: false
+        default: 'evet'
+
+jobs:
+  kapat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: bildirim
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd bildirim && npm install --no-audit --no-fund --loglevel=error
+      - run: node bildirim/kapat.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          LISTE: ${{ inputs.liste }}
+          DRY: ${{ inputs.dry }}
