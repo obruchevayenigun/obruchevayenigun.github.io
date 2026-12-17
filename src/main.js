@@ -1038,6 +1038,29 @@ async function lsrImport(input) {
         }
         continue;
       }
+      if (data.tur === "LSR-akt") {
+        // mevcut kayıtlara ЛСР kapanış aktı sayfalarını ekle; açıksa kapat
+        for (const r of data.kayitlar) {
+          const ref = doc(db, "ncr", r.id), snap = await getDoc(ref);
+          if (!snap.exists()) { skipped++; continue; }
+          const n = snap.data(), cur = n.kapanisFoto || [], have = new Set(cur.map((p) => p.id));
+          const yeni = (r.fotolar || []).filter((p) => !have.has(p.id));
+          if (!yeni.length && n.durum === "kapali") { skipped++; continue; }
+          let b = writeBatch(db), sz = 0;
+          for (const f of (data.fotolar[r.id] || []).filter((f) => !have.has(f.id))) {
+            if (sz && sz + f.d.length > 7e6) { await b.commit(); b = writeBatch(db); sz = 0; }
+            b.set(doc(db, "ncr", r.id, "foto", f.id), { d: f.d, tur: "kapanis", t: new Date().toISOString() }); sz += f.d.length;
+          }
+          const up = { kapanisFoto: [...cur, ...yeni], guncelleme: new Date().toISOString() };
+          if (n.durum !== "kapali") {
+            const t = r.kapanis || new Date().toISOString(), g = [...(n.gecmis || []), { t, k: "close", u: "ЛСР", n: r.kapanisNot || "" }];
+            Object.assign(up, { durum: "kapali", kapanis: t, kapanisNot: r.kapanisNot || "", gecmis: g, "bild.say": g.length });
+          }
+          b.update(ref, up);
+          await b.commit(); added++;
+        }
+        continue;
+      }
       if (data.tur === "LSR-ek") {
         // mevcut kayıtlara eksik fotoğrafları ekle
         for (const r of data.kayitlar) {
